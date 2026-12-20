@@ -415,6 +415,74 @@ const check = (name, ok, extra = "") => {
   const syncLocal = (await page.locator("[data-testid=sync-status]").innerText()).replace(/\s+/g, " ");
   check("footer tells everyone this build keeps data on this device only", /Not connected — data on this device only/.test(syncLocal) && (await page.locator(".update-banner").count()) === 0, syncLocal);
 
+  // ---- 23. backup folders stay hidden from customers and sales reps ----
+  console.log("\n23. Backup (admin-only) folders are never shown to customers or sales reps");
+  await reset();
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("ujp_photo_patches")); p["ring-boxes"].deletedIds = [2]; localStorage.setItem("ujp_photo_patches", JSON.stringify(p)); });
+  const hiddenCaption = "Crystal Round Box"; // never mind the exact item: nothing from backup may render outside admin
+  await role("admin"); await go("admin"); await page.waitForTimeout(200);
+  check("admin sees the Backup folder with the deleted photo", /Backup/.test(await page.locator(".admin-view, .admin-folder-tabs, body").first().innerText()));
+  for (const who of ["customer", "rep"]) {
+    await role(who); await go("");
+    const tiles = (await page.locator(".folder-card, .folder-tile, .folder-grid").allInnerTexts()).join(" ");
+    check(`${who}: home page lists no Backup folder`, !/Backup/i.test(tiles) && !/Backup/i.test(await page.locator("main, body").first().innerText().then((t) => t.split("Admin")[0] || t)));
+    await go("backup-ring-boxes");
+    check(`${who}: typing the backup folder's address shows no photos`, (await page.locator(".photo-card, [id^=photo-]").count()) === 0 && !/Backup/i.test(await page.locator("body").innerText()));
+  }
+
+  // ---- 24. approve link, phone layout, WhatsApp on a phone ----
+  console.log("\n24. Approve link in the order message; phone behaviour");
+  await reset(); await role("customer"); await go("ring-boxes"); await addToCart(1, 1);
+  await page.locator(".cart-float").click(); await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
+  const placed = (await orders())[0];
+  const mA = await lastMsg();
+  check("order message ends with a link that opens this order for the admin", mA.includes(`#/admin?order=${placed.id}`) && /Approve this order: https?:\/\//.test(mA), mA);
+  await reset(); await role("customer"); await go("ring-boxes"); await addToCart(1, 1); await page.locator(".cart-float").click();
+  check("cart button text is 'Order via WhatsApp' (no 'Place')", /^\s*Order via WhatsApp\s*$/.test(await page.locator(".cart-order-btn").innerText()), await page.locator(".cart-order-btn").innerText());
+  // the admin opens that link
+  await reset({ "1": 1000, "2": 400, "3": 200 }, { ujp_orders: [{ id: "link-1", status: "pending", createdAt: new Date().toISOString(), shopName: "Link Shop", location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: "ring-boxes:1", folderId: "ring-boxes", photoId: 1, caption: "Crystal Round Box", pieces: 150 }] }, { id: "link-2", status: "dispatched", createdAt: new Date().toISOString(), shopName: "Old Shop", location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: "ring-boxes:1", folderId: "ring-boxes", photoId: 1, caption: "Crystal Round Box", pieces: 150 }] }] });
+  await role("admin"); await go("admin?order=link-1");
+  check("approve link opens the Orders tab with that order highlighted", (await page.locator(".admin-view-tab-active", { hasText: "Orders" }).count()) === 1 && (await page.locator("#order-link-1.order-card-focus").count()) === 1);
+  await go("admin?order=link-2");
+  check("a link to an order that is no longer pending says so", /isn't waiting for approval/.test(await page.locator(".admin-orders").innerText()));
+  await go("admin");
+  check("plain admin address still opens on the Folders tab", (await page.locator(".admin-view-tab-active", { hasText: "Folders" }).count()) === 1);
+
+  // phone
+  const mctx = await browser.newContext({
+    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1",
+  });
+  const mp = await mctx.newPage();
+  await mp.route("https://wa.me/**", (r) => r.fulfill({ contentType: "text/html", body: "<title>wa</title>whatsapp" }));
+  await mp.addInitScript(OPEN_STUB);
+  await mp.goto(BASE);
+  await mp.evaluate(([c]) => {
+    localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem("ujp_photo_prices_reset_v1", "1");
+    localStorage.setItem("ujp_photo_patches", JSON.stringify({ "ring-boxes": { deletedIds: [], edits: {}, prices: { "1": 8 }, added: [], stock: { "1": 1000 } } }));
+    localStorage.setItem("ujp_customer", JSON.stringify(c));
+  }, [CUST]);
+  await mp.goto(`${BASE}#/ring-boxes`); await mp.reload(); await mp.waitForTimeout(300);
+  await mp.locator("#photo-1 .qty-input").fill("1"); await mp.locator("#photo-1 .qty-input").blur();
+  await mp.locator("#photo-1 .add-to-cart-btn").click(); await mp.waitForTimeout(100);
+  await mp.locator(".cart-float").click(); await mp.waitForTimeout(200);
+  const clr = await mp.locator(".cart-footer-actions .btn-ghost").boundingBox();
+  const ord = await mp.locator(".cart-order-btn").boundingBox();
+  check("phone: Clear cart and Order via WhatsApp sit on the same line", Math.abs(clr.y - ord.y) < 4 && clr.x + clr.width <= ord.x + 1 && ord.x + ord.width <= 390, JSON.stringify([clr, ord]));
+  await mp.locator(".cart-order-btn").click(); await mp.waitForTimeout(250);
+  const mOpened = await mp.evaluate(() => window.__opened || []);
+  check("phone: no blank pop-up tab is opened (that is what stopped WhatsApp opening)", !mOpened.includes("about:blank"), JSON.stringify(mOpened));
+  check("phone: a real 'Open WhatsApp' button is shown", (await mp.locator("a.order-open-wa[href^='https://wa.me/']").count()) === 1);
+  await mp.waitForTimeout(900);
+  check("phone: this tab is taken to the WhatsApp link", /^https:\/\/wa\.me\//.test(mp.url()), mp.url());
+  // admin tabs on a phone
+  await mp.goto(BASE); await mp.evaluate(() => { sessionStorage.setItem("ujp_admin_session", "true"); localStorage.removeItem("ujp_customer"); });
+  await mp.goto(`${BASE}#/admin`); await mp.reload(); await mp.waitForTimeout(400);
+  const tabs = await mp.locator(".admin-view-tab").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.right)]; }));
+  check("phone: all admin tabs (incl. Dispatch) are on one row inside the screen", tabs.length === 4 && new Set(tabs.map((t) => t[0])).size === 1 && Math.max(...tabs.map((t) => t[1])) <= 390, JSON.stringify(tabs));
+  await mctx.close();
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);

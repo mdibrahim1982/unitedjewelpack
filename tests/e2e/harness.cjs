@@ -37,7 +37,7 @@ async function startApp({ backend = "local" } = {}) {
     logLevel: "error", nodePaths: [GLOBAL],
   });
   fs.writeFileSync(path.join(out, "index.html"),
-    '<!DOCTYPE html><html><head><meta charset="UTF-8"><link rel="stylesheet" href="bundle.css"></head><body><div id="root"></div><script src="bundle.js"></script></body></html>');
+    '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"><link rel="stylesheet" href="bundle.css"></head><body><div id="root"></div><script src="bundle.js"></script></body></html>');
   const server = http.createServer((req, res) => {
     const url = decodeURIComponent(req.url.split("?")[0]);
     const file = url.startsWith("/assets/") ? path.join(ROOT, "public", url) : path.join(out, url === "/" ? "index.html" : url);
