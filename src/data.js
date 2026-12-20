@@ -29,7 +29,7 @@ export const GPAY_UPI = "md.ibrahim1982@oksbi";
 // The UPI payment link with the amount filled in (opens a UPI app such as GPay).
 // Note: some apps (WhatsApp included) show custom links like upi:// as plain text.
 export const payLink = (amount) =>
-  `upi://pay?pa=${encodeURIComponent(GPAY_UPI)}&pn=${encodeURIComponent(GPAY_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent("United Jewel Pack bill")}`;
+  `upi://pay?pa=${encodeURIComponent(GPAY_UPI)}&pn=${encodeURIComponent(GPAY_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent("UnitedJewelPackBill")}`;
 
 export const GENERIC_MSG =
   "Hi! I'd like to know more about your ring box collection and wholesale pricing.";

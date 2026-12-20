@@ -32,7 +32,7 @@
   var amount = ok ? Number(raw).toFixed(2) : "";
   document.getElementById("vpa").textContent = VPA;
   document.getElementById("amt").textContent = ok ? "\u20B9" + Number(raw).toLocaleString("en-IN") : "";
-  var q = "pa=" + encodeURIComponent(VPA) + "&pn=" + encodeURIComponent(NAME) + (ok ? "&am=" + amount : "") + "&cu=INR&tn=" + encodeURIComponent("United Jewel Pack bill");
+  var q = "pa=" + encodeURIComponent(VPA) + "&pn=" + encodeURIComponent(NAME) + (ok ? "&am=" + amount : "") + "&cu=INR&tn=" + encodeURIComponent("UnitedJewelPackBill");
   var ua = navigator.userAgent || "";
   var link;
   if (/android/i.test(ua)) {
