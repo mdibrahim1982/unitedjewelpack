@@ -1,7 +1,14 @@
 import { useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
-import { whatsappDispatchLink, hasCustomerMobile } from "../cartShare";
+import {
+  whatsappDispatchLink,
+  buildDispatchMessage,
+  dispatchTotals,
+  hasCustomerMobile,
+  orderRefOf,
+} from "../cartShare";
+import { buildInvoicePdf } from "../invoicePdf";
 import { useOrders } from "../ordersStore";
 import { usePhotoStore } from "../photoStore";
 import OrderCard, {
@@ -27,6 +34,7 @@ export default function AdminDispatch() {
   const [typed, setTyped] = useState({}); // { orderId: { productKey: "text" } }
   const [extras, setExtras] = useState({}); // { orderId: [ added products ] }
   const [search, setSearch] = useState({}); // { orderId: "query" }
+  const [balances, setBalances] = useState({}); // { orderId: "old balance text" }
   const [message, setMessage] = useState(null);
   // WhatsApp message for the customer of the order dispatched last: { url, shop, mobile }
   const [notify, setNotify] = useState(null);
@@ -112,8 +120,14 @@ export default function AdminDispatch() {
       dispatched[x.key] = n;
       addedPieces += n;
     }
+    // Old balance (₹ the customer already owed): blank = 0, otherwise a whole number ≥ 0.
+    const balText = String(balances[order.id] ?? "").trim();
+    const oldBalance = balText === "" ? 0 : Number(balText);
+    if (balText !== "" && (!Number.isInteger(oldBalance) || oldBalance < 0)) {
+      errors.__balance = t("oldBalanceError");
+    }
     const total = Object.values(dispatched).reduce((a, b) => a + b, 0);
-    return { dispatched, errors, total, returned, more, removed, addedPieces };
+    return { dispatched, errors, total, returned, more, removed, addedPieces, oldBalance };
   }
 
   function finish(result) {
@@ -122,6 +136,25 @@ export default function AdminDispatch() {
         ? { type: "ok", text: t("dispatchDone") }
         : { type: "error", text: describeOrderError(t, result, captionOf) }
     );
+  }
+
+  function downloadFile(file) {
+    const href = URL.createObjectURL(file);
+    const a = document.createElement("a");
+    a.href = href;
+    a.download = file.name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(href), 10000);
+  }
+
+  async function shareBill(n) {
+    try {
+      await navigator.share({ files: [n.file], text: n.text, title: n.file.name });
+    } catch {
+      /* cancelled — nothing to do */
+    }
   }
 
   async function handleConfirm(order) {
@@ -192,14 +225,52 @@ export default function AdminDispatch() {
       );
       finish(result);
       setNotify(null);
-      if (result.ok && notifyCustomer) {
-        const url = whatsappDispatchLink(order, sentRows, t, qtyText);
-        if (popup) popup.location.href = url;
-        else window.open(url, "_blank", "noopener,noreferrer");
-        setNotify({ url, shop: order.shopName, mobile: order.mobile });
-      } else {
-        if (popup) popup.close();
-        if (result.ok) setMessage({ type: "ok", text: t("dispatchNoMobile") });
+      if (result.ok) {
+        setBalances((prev) => {
+          const next = { ...prev };
+          delete next[order.id];
+          return next;
+        });
+        // The bill (PDF) and the message both come from the same figures.
+        const totals = dispatchTotals(order, sentRows, r.oldBalance);
+        const when = new Date();
+        const ref = orderRefOf(order.id);
+        const bytes = buildInvoicePdf({
+          invoiceNo: ref,
+          dateText: when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+          shopName: order.shopName,
+          mobile: order.mobile,
+          location: order.location,
+          rows: totals.rows,
+          itemsTotal: totals.itemsTotal,
+          extra: totals.extra,
+          roundOff: totals.roundOff,
+          total: totals.total,
+          oldBalance: totals.oldBalance,
+          totalBalance: totals.totalBalance,
+        });
+        const safeShop = String(order.shopName || "customer").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+        const file = new File([bytes], `Invoice-${ref}-${safeShop || "customer"}.pdf`, { type: "application/pdf" });
+        const text = buildDispatchMessage(order, sentRows, t, qtyText, r.oldBalance);
+        // A phone can hand the PDF + message to WhatsApp together; WhatsApp links
+        // themselves can only carry text, so elsewhere the PDF is downloaded to attach.
+        let canShareFile = false;
+        try {
+          canShareFile = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+        } catch {
+          canShareFile = false;
+        }
+        const url = notifyCustomer ? whatsappDispatchLink(order, sentRows, t, qtyText, r.oldBalance) : null;
+        if (notifyCustomer) {
+          if (popup) popup.location.href = url;
+          else window.open(url, "_blank", "noopener,noreferrer");
+        } else {
+          setMessage({ type: "ok", text: t("dispatchNoMobile") });
+        }
+        if (!canShareFile) downloadFile(file);
+        setNotify({ url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile });
+      } else if (popup) {
+        popup.close();
       }
       if (result.ok) {
         const drop = (prev) => {
@@ -352,15 +423,27 @@ export default function AdminDispatch() {
       )}
       {notify && (
         <div className="dispatch-notify">
-          <a
-            className="btn btn-sm dispatch-wa-btn"
-            href={notify.url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {t("dispatchNotifyBtn")}
-          </a>
-          <small>{t("dispatchNotifyHint", { shop: notify.shop, mobile: notify.mobile })}</small>
+          {notify.canShareFile && (
+            <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>
+              {t("dispatchShareBill")}
+            </button>
+          )}
+          {notify.url && (
+            <a
+              className={"btn btn-sm " + (notify.canShareFile ? "btn-ghost" : "dispatch-wa-btn")}
+              href={notify.url}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {t("dispatchNotifyBtn")}
+            </a>
+          )}
+          <button type="button" className="btn btn-sm btn-ghost" onClick={() => downloadFile(notify.file)}>
+            {t("dispatchDownloadBill")}
+          </button>
+          <small>
+            {notify.canShareFile ? t("dispatchShareHint") : t("dispatchAttachHint", { name: notify.file.name })}
+          </small>
         </div>
       )}
 
@@ -424,6 +507,28 @@ export default function AdminDispatch() {
                 }}
                 afterLines={
                   <div className="dispatch-extras">
+                    <div className="dispatch-balance">
+                      <label htmlFor={`bal-${order.id}`}>{t("oldBalanceLabel")}</label>
+                      <input
+                        id={`bal-${order.id}`}
+                        type="number"
+                        min="0"
+                        step="1"
+                        inputMode="numeric"
+                        className="field-input dispatch-balance-input"
+                        placeholder="0"
+                        value={balances[order.id] ?? ""}
+                        onChange={(e) =>
+                          setBalances((prev) => ({ ...prev, [order.id]: e.target.value }))
+                        }
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") e.preventDefault();
+                        }}
+                      />
+                      {r.errors.__balance && (
+                        <span className="dispatch-line-error">{r.errors.__balance}</span>
+                      )}
+                    </div>
                     {extrasOf(order).length > 0 && (
                       <ul className="order-lines order-extra-lines">
                         {extrasOf(order).map((x) => {
