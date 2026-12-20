@@ -481,6 +481,19 @@ const check = (name, ok, extra = "") => {
   await mp.goto(`${BASE}#/admin`); await mp.reload(); await mp.waitForTimeout(400);
   const tabs = await mp.locator(".admin-view-tab").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.right)]; }));
   check("phone: all admin tabs (incl. Dispatch) are on one row inside the screen", tabs.length === 4 && new Set(tabs.map((t) => t[0])).size === 1 && Math.max(...tabs.map((t) => t[1])) <= 390, JSON.stringify(tabs));
+  // dispatch on a phone: tap Confirm → in-page OK → the share sheet opens with the PDF and the details as its caption
+  await mp.addInitScript(() => { window.__shared = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = { n: d.files.map((f) => f.name + ":" + f.type), text: d.text }; }; });
+  await mp.goto(BASE);
+  await mp.evaluate((o) => { localStorage.setItem("ujp_orders", JSON.stringify([o])); sessionStorage.setItem("ujp_admin_session", "true"); }, seedApproved("wm1", "Mobile Shop", [[1, 150, "Crystal Round Box"]]));
+  await mp.goto(`${BASE}#/admin`); await mp.reload(); await mp.waitForTimeout(400);
+  await mp.locator(".admin-view-tab", { hasText: "Dispatch" }).click(); await mp.waitForTimeout(200);
+  await mp.locator("button", { hasText: "Confirm dispatch" }).first().click(); await mp.waitForTimeout(250);
+  check("phone: confirming uses an in-page dialog (a real tap that allows WhatsApp to open)", (await mp.locator(".confirm-overlay").count()) === 1 && (await mp.evaluate(() => (window.__shared === null))));
+  await mp.locator(".confirm-ok-btn").click(); await mp.waitForTimeout(700);
+  const sh = await mp.evaluate(() => window.__shared);
+  check("phone: after Confirm the share sheet opens by itself with the PDF bill", sh && /^Invoice-WM1-Mobile-Shop\.pdf:application\/pdf$/.test(sh.n[0]), JSON.stringify(sh));
+  check("phone: the details are the caption (Total, Old/Total Balance, Gpay)", sh && /Total: 1 item/.test(sh.text) && /Total Balance:/.test(sh.text) && /Gpay/.test(sh.text), sh && sh.text);
+  check("phone: the result bar stays available (Share again / Download)", (await mp.locator(".dispatch-notify button", { hasText: "Share bill" }).count()) === 1);
   await mctx.close();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
