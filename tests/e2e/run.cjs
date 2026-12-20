@@ -352,6 +352,24 @@ const check = (name, ok, extra = "") => {
   await page.locator(".admin-photo-price-edit input").fill("99"); await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check("Escape cancels the price edit (price stays 12.5)", (await page.locator(".admin-photo-price-edit input").count()) === 0 && /12\.5/.test(await page.locator(".admin-photo-card").first().innerText()) && !/99/.test(await page.locator(".admin-photo-card").first().innerText()));
 
+  console.log("\n19. Confirm dispatch → WhatsApp message to the customer (with GPay details)");
+  await reset({ "1": 1000, "2": 400 }, { ujp_orders: [seedApproved("wd1", "Priya Jewels", [[1, 300, "Crystal Round Box"], [2, 150, "Magenta Diamond Box"]])] });
+  await role("admin"); await go("admin"); await adminTab("Dispatch");
+  const wcard = page.locator(".order-card, .order-item").first();
+  await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
+  const wl = await waLinks();
+  const wmsg = wl.length ? decodeURIComponent(wl[wl.length - 1].split("text=")[1]) : "";
+  check("WhatsApp opens to the CUSTOMER's number (+91 9000011111), not the owner's", wl.length === 1 && wl[0].startsWith("https://wa.me/919000011111?text="), wl.join("|"));
+  check("message names the shop, order ref and says dispatched", /Hello Priya Jewels/.test(wmsg) && /has been dispatched/.test(wmsg) && /order [A-Z0-9]{3,5}|WD1/.test(wmsg), wmsg);
+  check("message lists what was dispatched with pieces and a total", /Crystal Round Box/.test(wmsg) && /Magenta Diamond Box/.test(wmsg) && /300 PC/.test(wmsg) && /Total: 2 items, 450 pc/.test(wmsg), wmsg);
+  check("message ends with the GPay block exactly", /Gpay\n----\nName: MOHAMED IBRAHIM\nGpay Number: 9444492852/.test(wmsg), wmsg);
+  check("a 'Send dispatch details on WhatsApp' button stays on screen as a fallback", (await page.locator(".dispatch-wa-btn").count()) === 1 && (await page.locator(".dispatch-wa-btn").getAttribute("href")) === wl[0]);
+  check("stock deducted once (1000 − 300 = 700)", (await physical("ring-boxes", 1)) === 700);
+  await reset({ "1": 1000 }, { ujp_orders: [{ ...seedApproved("wd2", "No Phone Shop", [[1, 150, "Crystal Round Box"]]), mobile: "" }] });
+  await role("admin"); await go("admin"); await adminTab("Dispatch");
+  await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
+  check("no valid mobile → dispatch still succeeds, no WhatsApp opened, note shown", (await waLinks()).length === 0 && (await physical("ring-boxes", 1)) === 850 && /no valid customer mobile/.test(await page.locator("body").innerText()));
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
