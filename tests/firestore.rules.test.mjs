@@ -78,6 +78,57 @@ await test("inventory rejects unknown fields and absurd prices", async () => {
 });
 await test("nobody can delete inventory", () => assertFails(deleteDoc(doc(asAdmin(), "inventory/ring-boxes:1"))));
 
+// -------------------------------------------------------- one device per account
+const sess = (key, role, uid, extra = {}) => ({ key, deviceId: "dev1", role, uid, lastSeen: 1, ...extra });
+await test("staff can claim only THEIR OWN session key; nobody can sign another user out by guessing a key", async () => {
+  await assertSucceeds(setDoc(doc(asAdmin(), "sessions/staff_u-admin"), sess("staff_u-admin", "admin", "u-admin")));
+  await assertSucceeds(setDoc(doc(asRep1(), "sessions/staff_u-rep1"), sess("staff_u-rep1", "salesRep", "u-rep1")));
+  await assertFails(setDoc(doc(asRep1(), "sessions/staff_u-admin"), sess("staff_u-admin", "salesRep", "u-rep1")));
+  await assertFails(setDoc(doc(asCustomer(), "sessions/staff_u-admin"), sess("staff_u-admin", "admin", "cust-1")));
+  await assertFails(setDoc(doc(asAdmin(), "sessions/staff_u-admin"), sess("staff_u-admin", "customer", "u-admin")));
+});
+await test("a customer claims cust_<10-digit mobile> with role customer, nothing else", async () => {
+  await assertSucceeds(setDoc(doc(asCustomer(), "sessions/cust_9876543210"), sess("cust_9876543210", "customer", "cust-1")));
+  await assertFails(setDoc(doc(asCustomer(), "sessions/cust_12345"), sess("cust_12345", "customer", "cust-1")));
+  await assertFails(setDoc(doc(asCustomer(), "sessions/cust_9876543210"), sess("cust_9876543210", "admin", "cust-1")));
+  await assertFails(setDoc(doc(asCustomer(), "sessions/cust_9876543210"), sess("cust_9876543210", "customer", "someone-else")));
+  await assertFails(setDoc(doc(asCustomer(), "sessions/cust_9876543210"), sess("cust_9876543210", "customer", "cust-1", { extra: 1 })));
+  await assertFails(setDoc(doc(signedOut(), "sessions/cust_9876543210"), sess("cust_9876543210", "customer", "cust-1")));
+  await assertFails(deleteDoc(doc(asCustomer(), "sessions/cust_9876543210")));
+});
+await test("signed-in devices can read session notices (to know when they were replaced); signed-out users can't", async () => {
+  await assertSucceeds(getDoc(doc(asCustomer(), "sessions/staff_u-admin")));
+  await assertFails(getDoc(doc(signedOut(), "sessions/staff_u-admin")));
+});
+
+// ------------------------------------------------------------------ catalogue
+const cat = (extra = {}) => ({ deletedIds: [2, 3], edits: { "1": "New name" }, added: [], updatedAt: "t", ...extra });
+await test("anyone can READ the public catalogue; only an admin writes it", async () => {
+  await assertSucceeds(setDoc(doc(asAdmin(), "catalog/ring-boxes"), cat()));
+  await assertSucceeds(getDoc(doc(signedOut(), "catalog/ring-boxes")));
+  await assertSucceeds(getDoc(doc(asCustomer(), "catalog/ring-boxes")));
+  await assertFails(setDoc(doc(asCustomer(), "catalog/ring-boxes"), cat()));
+  await assertFails(setDoc(doc(asRep1(), "catalog/ring-boxes"), cat()));
+  await assertFails(setDoc(doc(signedOut(), "catalog/ring-boxes"), cat()));
+});
+await test("catalogue documents can't carry unexpected fields and can't be deleted", async () => {
+  await assertFails(setDoc(doc(asAdmin(), "catalog/ring-boxes"), cat({ sneaky: 1 })));
+  await assertFails(deleteDoc(doc(asAdmin(), "catalog/ring-boxes")));
+});
+await test("backup folders are admin-only: customers, reps and signed-out users can neither read nor write them", async () => {
+  await assertSucceeds(setDoc(doc(asAdmin(), "catalogBackup/backup-ring-boxes"), cat({ deletedIds: [], added: [{ id: "bak-1", img: "/a.jpg", caption: "x" }] })));
+  await assertSucceeds(getDoc(doc(asAdmin(), "catalogBackup/backup-ring-boxes")));
+  await assertFails(getDoc(doc(asCustomer(), "catalogBackup/backup-ring-boxes")));
+  await assertFails(getDoc(doc(asRep1(), "catalogBackup/backup-ring-boxes")));
+  await assertFails(getDoc(doc(signedOut(), "catalogBackup/backup-ring-boxes")));
+  await assertFails(getDocs(collection(asCustomer(), "catalogBackup")));
+  await assertFails(setDoc(doc(asCustomer(), "catalogBackup/backup-ring-boxes"), cat()));
+});
+await test("a public folder can't be written into the backup collection, nor the reverse", async () => {
+  await assertFails(setDoc(doc(asAdmin(), "catalogBackup/ring-boxes"), cat()));
+  await assertFails(setDoc(doc(asAdmin(), "catalog/backup-ring-boxes"), cat()));
+});
+
 // ---------------------------------------------------------- orders: creating
 await test("a customer (anonymous) can create their OWN pending order", () => assertSucceeds(setDoc(doc(asCustomer("c1"), "orders/c1-order"), customerOrder("c1-order", "c1"))));
 await test("…also via a transaction that first checks the id doesn't exist (what the app does)", async () => {
