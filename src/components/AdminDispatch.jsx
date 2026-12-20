@@ -1,5 +1,4 @@
 import { isMobileDevice } from "../device";
-import ConfirmDialog from "./ConfirmDialog";
 import { useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
@@ -40,8 +39,6 @@ export default function AdminDispatch() {
   const [message, setMessage] = useState(null);
   // WhatsApp message for the customer of the order dispatched last: { url, shop, mobile }
   const [notify, setNotify] = useState(null);
-  // phones: the "are you sure" box is in-page (not the browser's), so tapping OK is a fresh tap that lets WhatsApp's share sheet open right after saving
-  const [phoneConfirm, setPhoneConfirm] = useState(null); // { order, text }
   const inFlight = useRef(false); // synchronous guard against double clicks
 
   const captionOf = (key) => {
@@ -168,30 +165,13 @@ export default function AdminDispatch() {
     }
   }
 
-  async function handleConfirm(order, confirmed = false) {
+  async function handleConfirm(order) {
     if (inFlight.current) return;
     const r = readOrder(order);
     if (Object.keys(r.errors).length || r.total === 0) return;
-    const addedCount = extrasOf(order).filter((x) => r.dispatched[x.key] > 0).length;
-    const text = [
-      t("dispatchConfirmBase", { total: r.total }),
-      r.returned > 0 ? t("dispatchConfirmReturned", { returned: r.returned }) : "",
-      r.more > 0 ? t("dispatchConfirmExtra", { extra: r.more }) : "",
-      addedCount > 0
-        ? t("dispatchConfirmAdded", { added: r.addedPieces, count: addedCount })
-        : "",
-      r.removed > 0 ? t("dispatchConfirmRemoved", { count: r.removed }) : "",
-      t("dispatchConfirmFinal"),
-    ]
-      .filter(Boolean)
-      .join(" ");
-    if (!confirmed) {
-      if (isMobileDevice()) {
-        setPhoneConfirm({ order, text });
-        return;
-      }
-      if (!window.confirm(text)) return;
-    }
+    // No "are you sure" pop-up: the tap on "Confirm dispatch" is the confirmation
+    // (a second box only slowed it down, and on phones made WhatsApp's share
+    // sheet harder to open). inFlight already blocks double taps.
 
     // What the customer is told: exactly what is being sent (not what was ordered).
     const folderOf = (id) => publicFolders.find((f) => f.id === id);
@@ -445,20 +425,6 @@ export default function AdminDispatch() {
         >
           {message.text}
         </p>
-      )}
-      {phoneConfirm && (
-        <ConfirmDialog
-          title={t("confirmDispatchBtn")}
-          message={phoneConfirm.text}
-          cancelLabel={t("cancel")}
-          okLabel={t("confirmDispatchBtn")}
-          onCancel={() => setPhoneConfirm(null)}
-          onConfirm={() => {
-            const o = phoneConfirm.order;
-            setPhoneConfirm(null);
-            handleConfirm(o, true);
-          }}
-        />
       )}
       {notify && (
         <div className="dispatch-notify" role="status">
