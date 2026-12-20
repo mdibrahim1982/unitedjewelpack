@@ -8,6 +8,7 @@ import SalesRepLogin from "./components/SalesRepLogin";
 import CustomerLogin from "./components/CustomerLogin";
 import SalesRepDashboard from "./components/SalesRepDashboard";
 import Footer from "./components/Footer";
+import UpdateBanner from "./components/UpdateBanner";
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import BackToTopFloat from "./components/BackToTopFloat";
 import CartFloat from "./components/CartFloat";
@@ -96,6 +97,7 @@ function AppRoutes() {
 
   return (
     <>
+      <UpdateBanner />
       <Header
         onLogoClick={goHome}
         onAdminClick={openAdmin}
