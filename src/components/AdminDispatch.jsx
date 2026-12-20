@@ -1,4 +1,5 @@
 import { isMobileDevice } from "../device";
+import ConfirmDialog from "./ConfirmDialog";
 import { useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
@@ -39,6 +40,8 @@ export default function AdminDispatch() {
   const [message, setMessage] = useState(null);
   // WhatsApp message for the customer of the order dispatched last: { url, shop, mobile }
   const [notify, setNotify] = useState(null);
+  // phones: the "are you sure" box is in-page (not the browser's), so tapping OK is a fresh tap that lets WhatsApp's share sheet open right after saving
+  const [phoneConfirm, setPhoneConfirm] = useState(null); // { order, text }
   const inFlight = useRef(false); // synchronous guard against double clicks
 
   const captionOf = (key) => {
@@ -151,6 +154,13 @@ export default function AdminDispatch() {
   }
 
   async function shareBill(n) {
+    // Some phones (iPhone WhatsApp) drop the text when a file is shared, so the
+    // message is also copied: paste it into the caption if it comes up empty.
+    try {
+      navigator.clipboard?.writeText(n.text).catch(() => {});
+    } catch {
+      /* ignore */
+    }
     try {
       await navigator.share({ files: [n.file], text: n.text, title: n.file.name });
     } catch {
@@ -158,7 +168,7 @@ export default function AdminDispatch() {
     }
   }
 
-  async function handleConfirm(order) {
+  async function handleConfirm(order, confirmed = false) {
     if (inFlight.current) return;
     const r = readOrder(order);
     if (Object.keys(r.errors).length || r.total === 0) return;
@@ -175,7 +185,13 @@ export default function AdminDispatch() {
     ]
       .filter(Boolean)
       .join(" ");
-    if (!window.confirm(text)) return;
+    if (!confirmed) {
+      if (isMobileDevice()) {
+        setPhoneConfirm({ order, text });
+        return;
+      }
+      if (!window.confirm(text)) return;
+    }
 
     // What the customer is told: exactly what is being sent (not what was ordered).
     const folderOf = (id) => publicFolders.find((f) => f.id === id);
@@ -273,7 +289,11 @@ export default function AdminDispatch() {
         }
         // On a phone the PDF is only saved when the person asks for it (button).
         if (!canShareFile && !onPhone) downloadFile(file);
-        setNotify({ url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile });
+        const info = { url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile };
+        setNotify(info);
+        // On a phone, open the share sheet straight away: the PDF with the details as its caption.
+        // (If the phone refuses because too much time passed since the tap, the button stays.)
+        if (onPhone && notifyCustomer && canShareFile) shareBill(info);
       } else if (popup) {
         popup.close();
       }
@@ -426,6 +446,20 @@ export default function AdminDispatch() {
           {message.text}
         </p>
       )}
+      {phoneConfirm && (
+        <ConfirmDialog
+          title={t("confirmDispatchBtn")}
+          message={phoneConfirm.text}
+          cancelLabel={t("cancel")}
+          okLabel={t("confirmDispatchBtn")}
+          onCancel={() => setPhoneConfirm(null)}
+          onConfirm={() => {
+            const o = phoneConfirm.order;
+            setPhoneConfirm(null);
+            handleConfirm(o, true);
+          }}
+        />
+      )}
       {notify && (
         <div className="dispatch-notify" role="status">
           <button type="button" className="dispatch-notify-close" aria-label={t("notifyClose")} onClick={() => setNotify(null)}>
@@ -450,7 +484,7 @@ export default function AdminDispatch() {
             {t("dispatchDownloadBill")}
           </button>
           <small>
-            {notify.canShareFile ? t("dispatchShareHint") : t("dispatchAttachHint", { name: notify.file.name })}
+            {notify.canShareFile ? t("dispatchShareHint") + " " + t("dispatchCopiedHint") : t("dispatchAttachHint", { name: notify.file.name })}
           </small>
         </div>
       )}
