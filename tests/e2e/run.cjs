@@ -370,6 +370,17 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   check("no valid mobile → dispatch still succeeds, no WhatsApp opened, note shown", (await waLinks()).length === 0 && (await physical("ring-boxes", 1)) === 850 && /no valid customer mobile/.test(await page.locator("body").innerText()));
 
+  console.log("\n20. Products with no price (or ₹0) can't be added to the cart");
+  await reset({ "1": 1000, "2": 1000, "3": 1000 });
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("ujp_photo_patches")); delete p["ring-boxes"].prices["1"]; p["ring-boxes"].prices["2"] = 0; localStorage.setItem("ujp_photo_patches", JSON.stringify(p)); });
+  await role("customer"); await page.reload(); await page.waitForTimeout(300); await go("ring-boxes");
+  const p1 = page.locator("#photo-1"), p2 = page.locator("#photo-2"), p3 = page.locator("#photo-3");
+  check("unpriced and ₹0 products say 'Price not set' (no ₹0 / pc)", /Price not set/.test(await p1.innerText()) && /Price not set/.test(await p2.innerText()) && !/\/ pc/.test(await p1.locator(".price-label").innerText()));
+  check("their add button and quantity controls are disabled", (await p1.locator(".add-to-cart-btn").isDisabled()) && (await p2.locator(".add-to-cart-btn").isDisabled()) && (await p1.locator(".qty-btn").last().isDisabled()));
+  check("a priced product is still orderable", !(await p3.locator(".add-to-cart-btn").isDisabled()) || (await p3.locator(".qty-btn").last().isEnabled()));
+  await addToCart(3, 1);
+  check("the priced product goes into the cart; the others never do", (await page.locator(".cart-float").innerText()).includes("1") && (await page.evaluate(() => (localStorage.getItem("ujp_cart") || "").includes("ring-boxes:1"))) === false);
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
