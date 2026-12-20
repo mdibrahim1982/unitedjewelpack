@@ -6,10 +6,10 @@ import { getBackend } from "./backendFactory";
 //   { "folderId:photoId": { physical, reserved, price, ... } }
 // Everyone may read it (the storefront shows stock and prices); only an admin
 // may write it (Security Rules). In local mode this is an empty, inert context.
-const RemoteInventoryContext = createContext({ inventory: {}, ready: true, error: null });
+const RemoteInventoryContext = createContext({ inventory: {}, ready: true, error: null, updatedAt: null });
 
 export function RemoteInventoryProvider({ children }) {
-  const [state, setState] = useState({ inventory: {}, ready: !USE_REMOTE, error: null });
+  const [state, setState] = useState({ inventory: {}, ready: !USE_REMOTE, error: null, updatedAt: null });
 
   useEffect(() => {
     if (!USE_REMOTE) return undefined;
@@ -24,7 +24,7 @@ export function RemoteInventoryProvider({ children }) {
           (docs) => {
             const map = {};
             for (const d of docs) map[d.id] = d;
-            setState({ inventory: map, ready: true, error: null });
+            setState({ inventory: map, ready: true, error: null, updatedAt: Date.now() });
           },
           (e) => setState((s) => ({ ...s, ready: true, error: (e && e.code) || "error" }))
         );
