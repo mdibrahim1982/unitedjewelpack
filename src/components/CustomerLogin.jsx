@@ -2,6 +2,7 @@ import { useState } from "react";
 import { limitMobile } from "../customerDetails";
 import { useLanguage } from "../i18n";
 import { useCustomer } from "../customerStore";
+import { consumeLockNotice } from "../firebase/sessionLock";
 
 // The default landing page for anyone who isn't signed in as staff. No
 // password — it just records who is ordering, saves it on this device, and
@@ -26,16 +27,27 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
   }
   const [errors, setErrors] = useState({});
   const [blocked, setBlocked] = useState(null);
+  const [busy, setBusy] = useState(false);
+  // signed out here because the number was used on another device, or login refused for that reason
+  const [locked, setLocked] = useState(() => consumeLockNotice());
 
   function setField(name, value) {
     setFields((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
   }
 
-  function handleSubmit(e) {
+  async function handleSubmit(e) {
     e.preventDefault();
-    const result = login(fields);
+    if (busy) return;
+    setBusy(true);
+    let result;
+    try {
+      result = await login(fields);
+    } finally {
+      setBusy(false);
+    }
     setBlocked(result.blocked || null);
+    setLocked(!!result.locked);
     if (!result.ok) setErrors(result.errors);
   }
 
@@ -60,6 +72,12 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
             <button type="button" className="link-btn" onClick={clearRemembered}>
               {t("autofillClear")}
             </button>
+          </p>
+        )}
+
+        {locked && (
+          <p className="cart-notice cart-notice-error" role="alert">
+            {t("loginError_session_active")}
           </p>
         )}
 
@@ -99,7 +117,7 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
           </div>
         ))}
 
-        <button className="btn btn-solid customer-login-submit" type="submit">
+        <button className="btn btn-solid customer-login-submit" type="submit" disabled={busy}>
           {t("customerLoginContinue")}
         </button>
         <p className="customer-login-note">{t("customerLoginNote")}</p>

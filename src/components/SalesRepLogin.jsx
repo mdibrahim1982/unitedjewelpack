@@ -5,6 +5,7 @@ import { useCustomer } from "../customerStore";
 import { useCart } from "../cartStore";
 import SessionBlocked from "./SessionBlocked";
 import { useLanguage } from "../i18n";
+import { consumeLockNotice } from "../firebase/sessionLock";
 
 export default function SalesRepLogin({ onSuccess }) {
   const { login } = useSalesRepAuth();
@@ -21,7 +22,7 @@ export default function SalesRepLogin({ onSuccess }) {
   const { t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState(null); // null, or a result code
+  const [error, setError] = useState(() => (consumeLockNotice() ? "session_active" : null)); // null, or a result code
   const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 

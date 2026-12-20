@@ -51,14 +51,33 @@ export const consumeFreshLogin = () => { const v = freshLogin; freshLogin = null
 
 let current = null; // { key, scope, stop }
 
+// Is the lock really working on this device? "off" (nobody signed in), "on", or
+// "error" (the notice board refused or could not be reached, so a second device
+// would NOT be stopped). Shown in the footer so a silent failure is visible.
+let status = { state: "off", detail: "" };
+const listeners = new Set();
+const setStatus = (state, detail = "") => {
+  if (status.state === state && status.detail === detail) return;
+  status = { state, detail };
+  listeners.forEach((f) => f(status));
+};
+export const getLockStatus = () => status;
+export function onLockStatus(fn) {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+const why = (e) => String((e && (e.code || e.message)) || "unknown").replace(/^firestore\//, "").slice(0, 60);
+
 // Take the account for this device. Never throws and never refuses: if the
 // service can't be reached the sign-in simply goes ahead (ok:true, unchecked:true).
 export async function claimLock({ key, role, scope, uid }) {
   try {
     const { store } = await getBackend();
     await store.set(path(key), { key, deviceId: deviceId(scope), role, uid, lastSeen: store.serverTime() });
+    setStatus("on");
     return { ok: true };
-  } catch {
+  } catch (e) {
+    setStatus("error", why(e));
     return { ok: true, unchecked: true };
   }
 }
@@ -92,14 +111,17 @@ export function holdLock({ key, role, scope, uid, onLost }) {
           const d = docs[0];
           if (d && ms(d.lastSeen) !== 0 && d.deviceId !== dev && current && current.key === key) onLost && onLost();
         },
-        () => {}
+        (e) => setStatus("error", why(e))
       );
     })
-    .catch(() => {});
+    .catch((e) => setStatus("error", why(e)));
   const stop = () => {
     stopped = true;
     unsub();
-    if (current && current.key === key) current = null;
+    if (current && current.key === key) {
+      current = null;
+      setStatus("off");
+    }
   };
   current = { key, scope, dev, stop };
   return stop;

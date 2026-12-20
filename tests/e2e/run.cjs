@@ -390,6 +390,13 @@ const check = (name, ok, extra = "") => {
   check("a negative old balance is refused and blocks Confirm", (await page.locator(".dispatch-line-error", { hasText: "whole number" }).count()) === 1 && (await page.locator("button", { hasText: "Confirm dispatch" }).first().isDisabled()));
   await bal.fill("500"); await bal.press("Enter");
   check("Enter inside the balance box doesn't dispatch", (await physical("ring-boxes", 1)) === 1000);
+  // "Bill Caption" sits next to Confirm dispatch on the order card, before dispatching
+  await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
+  const cardBtns = await page.locator(".order-card-approved button").allInnerTexts();
+  check("Bill Caption button is on the order card right after Confirm dispatch", cardBtns.map((t) => t.trim()).indexOf("Bill Caption") === cardBtns.map((t) => t.trim()).indexOf("Confirm dispatch") + 1, JSON.stringify(cardBtns));
+  await page.locator(".order-card-approved .dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  check("…and copies the caption using the old balance typed so far (before dispatching)", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852", await page.evaluate(() => window.__copied));
+  check("the dispatch has not happened by copying", (await physical("ring-boxes", 1)) === 1000);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("button", { hasText: "Confirm dispatch" }).first().click()]);
   await page.waitForTimeout(300);
   const dlPath = await dl.path();

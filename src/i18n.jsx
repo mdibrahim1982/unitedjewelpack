@@ -300,6 +300,8 @@ const STRINGS = {
     catPublishConfirm:
       "Share this browser's catalogue changes (removed / backed-up / renamed photos) with every device? Nothing is deleted, and changes already online are kept.",
     catPublished: "Done — every device now shows the same catalogue.",
+    lockOn: "One-device sign-in: on",
+    lockError: "One-device sign-in NOT working ({why}) — publish the latest Firestore rules",
     syncLive: "Live — connected",
     syncLiveAt: "Live — last change received {time}",
     syncConnecting: "Connecting…",
@@ -442,6 +444,8 @@ const STRINGS = {
     catPublishConfirm:
       "இந்த பிரவுசரின் பட்டியல் மாற்றங்களை (நீக்கிய / பேக்கப் / பெயர் மாற்றிய படங்கள்) எல்லா சாதனங்களுடனும் பகிரவா? எதுவும் அழிக்கப்படாது.",
     catPublished: "முடிந்தது — எல்லா சாதனங்களும் இப்போது ஒரே பட்டியலைக் காட்டும்.",
+    lockOn: "ஒரு சாதன உள்நுழைவு: இயக்கத்தில்",
+    lockError: "ஒரு சாதன உள்நுழைவு வேலை செய்யவில்லை ({why}) — சமீபத்திய Firestore விதிகளை வெளியிடவும்",
     syncLive: "நேரலை — இணைக்கப்பட்டது",
     syncLiveAt: "நேரலை — கடைசி மாற்றம் {time}",
     syncConnecting: "இணைக்கிறது…",

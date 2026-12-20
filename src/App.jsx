@@ -10,6 +10,7 @@ import SalesRepDashboard from "./components/SalesRepDashboard";
 import Footer from "./components/Footer";
 import UpdateBanner from "./components/UpdateBanner";
 import HandedOver from "./components/HandedOver";
+import SessionLockGuard from "./components/SessionLockGuard";
 import { announceOrderLink, listenOrderLinks } from "./adminLinkSync";
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import BackToTopFloat from "./components/BackToTopFloat";
@@ -133,6 +134,7 @@ function AppRoutes() {
   return (
     <>
       <UpdateBanner />
+      <SessionLockGuard />
       <Header
         onLogoClick={goHome}
         onAdminClick={openAdmin}

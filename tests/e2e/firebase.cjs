@@ -156,6 +156,8 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await seed(BASE_DOCS);
   await signIn("admin", "boss@x.in", "Boss#123"); // device A
   check("device A is signed in as admin", (await page.locator(".admin-view-tab").count()) > 0);
+  await page.waitForTimeout(300);
+  check("the footer says the one-device sign-in is on", (await page.locator('[data-testid="lock-status"][data-state="on"]').count()) === 1);
   const pb = await page.context().newPage(); // device B: a staff sign-in lives in one tab, so another tab is another device
   await pb.goto(`${BASE}#/admin`); await pb.reload(); await pb.waitForTimeout(400);
   check("device B starts signed out (so the same login is attempted from a second device)", (await pb.locator('.admin-login-card input[type="email"]').count()) === 1);

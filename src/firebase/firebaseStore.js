@@ -21,6 +21,8 @@ export async function createFirebaseStore() {
   }
 
   return {
+    // value to write for "the server's current time" (used for sign-in leases)
+    serverTime: () => fsMod.serverTimestamp(),
     async get(path) {
       return fromSnap(await getDoc(ref(path)));
     },

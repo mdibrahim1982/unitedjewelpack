@@ -3,6 +3,7 @@ import { BACKEND, USE_REMOTE } from "../backend";
 import { buildLabel } from "../buildInfo";
 import { useLanguage } from "../i18n";
 import { useRemoteInventory } from "../firebase/RemoteInventory";
+import { getLockStatus, onLockStatus } from "../firebase/sessionLock";
 
 // Small status line in the footer, visible to everyone, so it is obvious when a
 // device is not seeing live data: connected to Firebase, offline, cannot reach
@@ -11,6 +12,9 @@ export default function SyncStatus() {
   const { t } = useLanguage();
   const { ready, error, updatedAt } = useRemoteInventory();
   const [online, setOnline] = useState(() => (typeof navigator === "undefined" ? true : navigator.onLine !== false));
+
+  const [lock, setLock] = useState(getLockStatus);
+  useEffect(() => onLockStatus(setLock), []);
 
   useEffect(() => {
     const up = () => setOnline(true);
@@ -48,6 +52,10 @@ export default function SyncStatus() {
     <div className="wrap sync-status" data-testid="sync-status" data-tone={tone}>
       <span className={`sync-dot sync-${tone}`} aria-hidden="true" />
       <span>{text}</span>
+      {USE_REMOTE && lock.state === "on" && <span data-testid="lock-status" data-state="on"> · {t("lockOn")}</span>}
+      {USE_REMOTE && lock.state === "error" && (
+        <span data-testid="lock-status" data-state="error" className="lock-bad"> · {t("lockError", { why: lock.detail })}</span>
+      )}
       <span className="sync-version">
         {BACKEND === "memory" ? "test" : buildLabel()}
       </span>

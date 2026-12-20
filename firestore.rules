@@ -76,6 +76,27 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ------------------------------------------------- one device per account
+    // One small document per signed-in account says which device holds it; the
+    // newest sign-in wins and the older device signs itself out (done by the app).
+    // Staff can only write THEIR OWN key (staff_<their uid>), so nobody can sign an
+    // admin out by guessing a key; customers (anonymous sign-in, identified by the
+    // mobile number they type) write cust_<10-digit mobile>.
+    function validSession(key, d) {
+      return d.keys().hasOnly(['key', 'deviceId', 'role', 'uid', 'lastSeen'])
+        && d.key == key
+        && d.uid == request.auth.uid
+        && (
+             (key == 'staff_' + request.auth.uid && d.role in ['admin', 'salesRep'])
+          || (key.matches('cust_[0-9]{10}') && d.role == 'customer')
+        );
+    }
+    match /sessions/{key} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && validSession(key, request.resource.data);
+      allow delete: if false;
+    }
+
     // --------------------------------------------------------------- catalogue
     // Which photos are hidden / moved to Backup, and renamed captions (prices and
     // stock live in `inventory`). One document per folder, id = folder id.

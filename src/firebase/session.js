@@ -13,6 +13,7 @@
 // (and nothing else) under the rules.
 import { getBackend } from "./backendFactory.js";
 import { authErrorCode } from "./authErrors.js";
+import { releaseLock } from "./sessionLock.js";
 
 let state = { ready: false, user: null, role: null, name: null, uid: null, error: null };
 const listeners = new Set();
@@ -80,6 +81,7 @@ export async function loginStaff(email, password) {
 
 export async function logoutStaff() {
   const { authApi } = await getBackend();
+  await releaseLock(); // free the account for other devices while still signed in
   await authApi.signOut();
 }
 

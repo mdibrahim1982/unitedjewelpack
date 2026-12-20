@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createMemoryStore } from "../src/firebase/memoryStore.js";
 import { _setBackendForTests } from "../src/firebase/backendFactory.js";
-import { claimLock, checkLock, holdLock, releaseLock, staffKey, customerKey } from "../src/firebase/sessionLock.js";
+import { claimLock, checkLock, holdLock, releaseLock, staffKey, customerKey, getLockStatus } from "../src/firebase/sessionLock.js";
 
 let passes = 0;
 async function test(name, fn) { await fn(); passes++; console.log(`  ✓ ${name}`); }
@@ -89,6 +89,19 @@ await test("if the service can't be reached, sign-in still goes ahead", async ()
   _setBackendForTests({ store: { set: async () => { throw new Error("offline"); }, get: async () => { throw new Error("offline"); }, serverTime: () => 1 } });
   assert.equal((await claimLock(opts())).ok, true);
   assert.equal(await checkLock(opts()), "mine");
+  _setBackendForTests({ store });
+});
+
+await test("the lock reports 'on' when the account is taken, and 'error' when Firestore refuses the write", async () => {
+  as("pc");
+  await claimLock(opts());
+  assert.equal(getLockStatus().state, "on");
+  const broken = { ...store, set: async () => { const e = new Error("denied"); e.code = "permission-denied"; throw e; } };
+  _setBackendForTests({ store: broken });
+  const r = await claimLock(opts());
+  assert.equal(r.ok, true, "sign-in still goes ahead");
+  assert.equal(getLockStatus().state, "error");
+  assert.match(getLockStatus().detail, /permission-denied/);
   _setBackendForTests({ store });
 });
 

@@ -1424,3 +1424,4 @@ header.site.banner::after{ display:none; }
 .handover{ max-width:460px; margin:18vh auto 0; padding:24px 20px; text-align:center; }
 .handover h2{ margin:0 0 8px; color:var(--red-d); }
 .handover p{ color:var(--ink-soft); margin:0 0 16px; }
+.sync-status .lock-bad { color: #b00020; font-weight: 600; }
