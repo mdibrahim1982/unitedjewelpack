@@ -298,6 +298,20 @@ const check = (name, ok, extra = "") => {
   await row.locator("button", { hasText: "Clear" }).click(); await page.waitForTimeout(200);
   check("stock unchanged and the reason is shown", (await physical("ring-boxes", 1)) === 1000 && /reserved for approved orders/.test(await row.innerText()));
 
+  console.log("\n16. Mobile fields accept at most 10 digits");
+  await reset(); await page.goto(BASE); await page.waitForTimeout(300);
+  const mob = page.locator("#cust-mobile");
+  await mob.fill(""); await mob.pressSequentially("98765x43210999", { delay: 5 });
+  check("login form: letters dropped, capped at 10 digits", (await mob.inputValue()) === "9876543210");
+  await mob.fill("+91 98765 43210");
+  check("login form: pasted +91 number becomes 10 digits", (await mob.inputValue()) === "9876543210");
+  await reset(); await role("rep"); await go("ring-boxes"); await addToCart(1, 1);
+  await page.locator(".cart-float").click();
+  const cm = page.locator("#cart-mobile");
+  await cm.fill(""); await cm.pressSequentially("123456789012345", { delay: 5 });
+  check("cart form: capped at 10 digits", (await cm.inputValue()) === "1234567890");
+  check("header shows the logo badge, no 'UJP' text", (await page.locator("header .banner-logo").count()) === 1 && !/^UJP$/m.test(await page.locator("header").innerText()));
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
