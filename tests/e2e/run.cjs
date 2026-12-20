@@ -401,6 +401,10 @@ const check = (name, ok, extra = "") => {
   const wmsg3 = decodeURIComponent(wl3[wl3.length - 1].split("text=")[1]);
   check("WhatsApp message has Old Balance and Total Balance directly above the Gpay block", /Total: 2 items, 450 pc — ₹3600\n\nOld Balance: ₹500\nTotal Balance: ₹4100\n\nGpay\n----\nName: MOHAMED IBRAHIM/.test(wmsg3), wmsg3);
   check("a 'Download bill PDF' button is offered", (await page.locator(".dispatch-notify button", { hasText: "Download bill PDF" }).count()) === 1);
+  await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
+  await page.locator(".dispatch-notify button", { hasText: "Bill Caption" }).click(); await page.waitForTimeout(150);
+  check("'Bill Caption' copies the Tamil caption with Old Balance, Total Balance and the Gpay block", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852", await page.evaluate(() => window.__copied));
+  check("…and the button confirms with 'Copied'", /Copied/.test(await page.locator(".dispatch-notify .dispatch-caption-btn").innerText()));
   // phone path: the browser can share files → the Share button hands PDF + message to WhatsApp together
   await reset({ "1": 1000 }, { ujp_orders: [seedApproved("wd4", "Mobile Shop", [[1, 150, "Crystal Round Box"]])] });
   await page.addInitScript(() => { window.__shared = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = { n: d.files.map((f) => f.name + ":" + f.type + ":" + f.size), text: d.text }; }; });
@@ -445,6 +449,15 @@ const check = (name, ok, extra = "") => {
   check("approve link opens the Orders tab with that order highlighted", (await page.locator(".admin-view-tab-active", { hasText: "Orders" }).count()) === 1 && (await page.locator("#order-link-1.order-card-focus").count()) === 1);
   await go("admin?order=link-2");
   check("a link to an order that is no longer pending says so", /isn't waiting for approval/.test(await page.locator(".admin-orders").innerText()));
+  // the approve link opens in a NEW tab of the same browser: the signed-in tab takes it over
+  await go("admin");
+  const pb = await page.context().newPage();
+  await pb.goto(`${BASE}#/admin?order=link-1`); await pb.waitForTimeout(900);
+  check("approve link in a new tab: that tab steps aside ('Opened in your other tab')", (await pb.locator(".handover").count()) === 1);
+  check("…and the signed-in tab jumps to the Orders tab with that order highlighted", (await page.locator(".admin-view-tab-active", { hasText: "Orders" }).count()) === 1 && (await page.locator("#order-link-1.order-card-focus").count()) === 1 && /order=link-1/.test(page.url()));
+  await pb.locator(".handover button").click(); await pb.waitForTimeout(200);
+  check("'Open here instead' lets the new tab continue (to the admin login)", (await pb.locator(".handover").count()) === 0 && (await pb.locator("input[type=password]").count()) >= 1);
+  await pb.close();
   await go("admin");
   check("plain admin address still opens on the Folders tab", (await page.locator(".admin-view-tab-active", { hasText: "Folders" }).count()) === 1);
 
@@ -474,6 +487,8 @@ const check = (name, ok, extra = "") => {
   const mOpened = await mp.evaluate(() => window.__opened || []);
   check("phone: no blank pop-up tab is opened (that is what stopped WhatsApp opening)", !mOpened.includes("about:blank"), JSON.stringify(mOpened));
   check("phone: a real 'Open WhatsApp' button is shown", (await mp.locator("a.order-open-wa[href^='https://wa.me/']").count()) === 1);
+  const waBtn = mp.locator("a.order-open-wa");
+  check("phone: the WhatsApp button is short ('Send on WhatsApp') and fits the screen", (await waBtn.innerText()).trim() === "Send on WhatsApp" && (await waBtn.boundingBox()).width < 300, (await waBtn.innerText()));
   await mp.waitForTimeout(900);
   check("phone: this tab is taken to the WhatsApp link", /^https:\/\/wa\.me\//.test(mp.url()), mp.url());
   // admin tabs on a phone
