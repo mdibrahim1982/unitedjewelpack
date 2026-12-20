@@ -152,6 +152,38 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("physical 1000 → 800 (deducted ONCE, despite the double click), reservation released", (await doc("inventory/ring-boxes:1")).physical === 800 && (await doc("inventory/ring-boxes:1")).reserved === 0);
   check("record: ordered 300 / dispatched 200 / returned 100", o.dispatchedLines[0].dispatched === 200 && o.dispatchedLines[0].returned === 100);
 
+  console.log("\n6c. One device per account — the newest sign-in wins");
+  await seed(BASE_DOCS);
+  await signIn("admin", "boss@x.in", "Boss#123"); // device A
+  check("device A is signed in as admin", (await page.locator(".admin-view-tab").count()) > 0);
+  const pb = await page.context().newPage(); // device B: a staff sign-in lives in one tab, so another tab is another device
+  await pb.goto(`${BASE}#/admin`); await pb.reload(); await pb.waitForTimeout(400);
+  check("device B starts signed out (so the same login is attempted from a second device)", (await pb.locator('.admin-login-card input[type="email"]').count()) === 1);
+  await pb.locator('.admin-login-card input[type="email"]').fill("boss@x.in");
+  await pb.locator('.admin-login-card input[type="password"]').fill("Boss#123");
+  await pb.locator(".admin-login-submit").click(); await pb.waitForTimeout(900);
+  check("device B signs in (newest wins)", (await pb.locator(".admin-view-tab").count()) > 0);
+  await page.waitForTimeout(500);
+  check("device A is signed out by itself, and the login screen says why", (await page.locator('.admin-login-card input[type="email"]').count()) === 1 && /signed in on another device/.test(await page.locator(".admin-login-card").innerText()));
+  const sess = await doc("sessions/staff_u-admin");
+  check("the account is recorded against device B", sess && sess.deviceId === (await pb.evaluate(() => sessionStorage.getItem("ujp_device_tab"))));
+  // a restored (stale) tab never takes the account back: it only checks, and signs itself out
+  await page.evaluate(() => { sessionStorage.setItem("ujp_memory_user", JSON.stringify({ uid: "u-admin", email: "boss@x.in", isAnonymous: false })); sessionStorage.setItem("ujp_admin_session", "true"); });
+  await page.reload(); await page.waitForTimeout(700);
+  check("a restored old tab is signed out instead of kicking the active device", (await page.locator('.admin-login-card input[type="email"]').count()) === 1);
+  await pb.reload(); await pb.waitForTimeout(600);
+  check("device B is still signed in after all that", (await pb.locator(".admin-view-tab").count()) > 0);
+  await pb.locator(".header-logout-btn").click(); await pb.waitForTimeout(500);
+  await page.locator('.admin-login-card input[type="email"]').fill("boss@x.in");
+  await page.locator('.admin-login-card input[type="password"]').fill("Boss#123");
+  await page.locator(".admin-login-submit").click(); await page.waitForTimeout(700);
+  check("after B logs out, A can sign in again", (await page.locator(".admin-view-tab").count()) > 0);
+  await pb.close();
+  // a customer whose number is already active on another device is signed out when the page opens
+  await seed({ ...BASE_DOCS, "sessions/cust_9876543210": { key: "cust_9876543210", deviceId: "some-other-phone", role: "customer", uid: "anon-x", lastSeen: Date.now() } });
+  await asCustomer(); await go("");
+  check("a customer number active on another device: this device is signed out with a message", (await page.locator(".customer-login-card, .customer-login").count()) >= 1 && /signed in on another device/.test(await page.locator("body").innerText()), (await page.locator("body").innerText()).slice(0, 120));
+
   console.log("\n7. Competing approvals can't over-reserve (stock 500, two orders of 300)");
   await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(500), "orders/a1": order("a1", { shopName: "Shop A1" }), "orders/a2": order("a2", { shopName: "Shop A2" }) });
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Orders");
@@ -190,6 +222,54 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   console.log("\n10. One signed-in user at a time still holds in Firebase mode");
   await seed(); await asCustomer(); await go("admin");
   check("a signed-in customer blocks the admin sign-in form", (await page.locator(".session-blocked-card").count()) === 1);
+
+  // ---- catalogue (hidden / backed-up photos) is shared between devices ----
+  console.log("\nCatalogue sync: backing up photos on one device hides them on every device");
+  const photoCount = () => page.locator("[id^=photo-]").count();
+  const adminCards = () => page.locator(".admin-photo-card").count();
+  // this browser holds a change made BEFORE it was shared (the situation that left phones out of date)
+  await seed(BASE_DOCS, { ujp_photo_patches: { "ring-boxes": { deletedIds: [1], edits: {}, prices: {}, stock: {}, added: [] } } });
+  await asCustomer(); await go("ring-boxes");
+  const nAll = await photoCount();
+  check("a customer's phone ignores unshared local changes (shows the full catalogue)", nAll > 3, String(nAll));
+  await page.evaluate(() => localStorage.removeItem("ujp_customer"));
+  await signIn("admin", "boss@x.in", "Boss#123");
+  check("the admin's own screen still shows the photo as removed", (await adminCards()) === nAll - 1, `${await adminCards()} vs ${nAll - 1}`);
+  check("admin is offered 'Publish catalogue'", (await page.locator(".catalog-publish button").count()) === 1);
+  check("nothing is shared before pressing Publish", (await doc("catalog/ring-boxes")) === undefined);
+  await page.locator(".catalog-publish button").click(); await page.waitForTimeout(500);
+  const pub = await doc("catalog/ring-boxes");
+  check("Publish shares the removal through Firestore", pub && pub.deletedIds.length === 1 && pub.deletedIds[0] === 1, JSON.stringify(pub));
+  check("the Publish button goes away afterwards", (await page.locator(".catalog-publish button").count()) === 0);
+  // now back up a photo from the admin screen
+  await page.locator(".admin-photo-card .admin-delete-icon-btn").first().click(); await page.waitForTimeout(600);
+  check("admin screen: one more photo removed", (await adminCards()) === nAll - 2);
+  const cat1 = await doc("catalog/ring-boxes");
+  const bak1 = await doc("catalogBackup/backup-ring-boxes");
+  check("removal saved to the public catalogue document", cat1 && cat1.deletedIds.length === 2);
+  check("the backup copy is saved in the ADMIN-ONLY collection (never the public one)", bak1 && bak1.added.length === 1 && bak1.added[0].fromFolderId === "ring-boxes" && (await doc("catalog/backup-ring-boxes")) === undefined);
+  // "another device": nothing local, a customer (the admin signs out first, which frees the account)
+  await logout();
+  await page.evaluate(() => { localStorage.removeItem("ujp_photo_patches"); localStorage.removeItem("ujp_catalog_cache"); sessionStorage.clear(); });
+  await asCustomer(); await go("ring-boxes");
+  check("another device (customer) no longer sees either photo", (await photoCount()) === nAll - 2, `${await photoCount()} vs ${nAll - 2}`);
+  check("…and sees no Backup folder anywhere", !/Backup/i.test(await page.locator("body").innerText()));
+  await go("backup-ring-boxes");
+  check("…even when typing the backup folder's address", (await photoCount()) === 0 && !/Backup/i.test(await page.locator("body").innerText()));
+  // another admin device sees the backup folder with the photo in it
+  await page.evaluate(() => { localStorage.removeItem("ujp_customer"); sessionStorage.clear(); });
+  await signIn("admin", "boss@x.in", "Boss#123");
+  await page.locator(".admin-folder-item-backup").first().click(); await page.waitForTimeout(400);
+  check("a fresh admin device sees the backed-up photo in the Backup folder", (await adminCards()) === 1, String(await adminCards()));
+  // restoring from there brings it back for everyone
+  await page.locator(".admin-photo-actions .btn-solid").first().click(); await page.waitForTimeout(600);
+  const bak2 = await doc("catalogBackup/backup-ring-boxes");
+  const cat2 = await doc("catalog/ring-boxes");
+  check("restore empties the backup copy and adds the photo back to the public folder", bak2.added.length === 0 && cat2.added.length === 1 && /^restored-/.test(String(cat2.added[0].id)), JSON.stringify(cat2.added));
+  await logout();
+  await page.evaluate(() => { localStorage.removeItem("ujp_photo_patches"); sessionStorage.clear(); localStorage.removeItem("ujp_catalog_cache"); });
+  await asCustomer(); await go("ring-boxes");
+  check("another device now shows the restored photo again", (await photoCount()) === nAll - 1, `${await photoCount()} vs ${nAll - 1}`);
 
   // ---- footer live status (Firebase path) ----
   await go("");
