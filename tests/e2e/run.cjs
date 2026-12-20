@@ -312,6 +312,25 @@ const check = (name, ok, extra = "") => {
   check("cart form: capped at 10 digits", (await cm.inputValue()) === "1234567890");
   check("header shows the logo badge, no 'UJP' text", (await page.locator("header .banner-logo").count()) === 1 && !/^UJP$/m.test(await page.locator("header").innerText()));
 
+  console.log("\n17. Dialogs answer the keyboard (Enter = OK, Escape = Cancel)");
+  await reset({ "1": 1000 }); await role("admin"); await go("admin"); await adminTab("Inventory");
+  const krow = page.locator("tr", { hasText: "Crystal Round Box" }).first();
+  const addIn = krow.locator(".admin-stock-adjust-input").first();
+  await krow.locator('input[type="radio"]').first().check();
+  await addIn.fill("25"); await addIn.press("Enter"); await page.waitForTimeout(150);
+  check("Enter in the stock box opens the confirm dialog (nothing changed yet)", (await page.locator(".confirm-overlay").count()) === 1 && (await physical("ring-boxes", 1)) === 1000);
+  await page.keyboard.press("Enter"); await page.waitForTimeout(250);
+  check("Enter confirms the dialog: stock 1000 + 25 = 1025", (await page.locator(".confirm-overlay").count()) === 0 && (await physical("ring-boxes", 1)) === 1025);
+  await krow.locator('input[type="radio"]').first().check();
+  await addIn.fill("5"); await addIn.press("Enter"); await page.waitForTimeout(150);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(250);
+  check("Escape cancels the dialog: stock stays 1025", (await page.locator(".confirm-overlay").count()) === 0 && (await physical("ring-boxes", 1)) === 1025);
+  await role("rep"); await go("ring-boxes"); await addToCart(1, 1);
+  await page.locator(".cart-float").click(); await page.waitForTimeout(150);
+  check("cart is open", (await page.locator(".cart-panel").count()) === 1);
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  check("Escape closes the cart", (await page.locator(".cart-panel").count()) === 0);
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
