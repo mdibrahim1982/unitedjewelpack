@@ -76,6 +76,30 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // --------------------------------------------------------------- catalogue
+    // Which photos are hidden / moved to Backup, and renamed captions (prices and
+    // stock live in `inventory`). One document per folder, id = folder id.
+    function validCatalog(d) {
+      return d.keys().hasOnly(['deletedIds', 'edits', 'added', 'updatedAt'])
+        && d.deletedIds is list && d.deletedIds.size() <= 3000
+        && d.edits is map
+        && d.added is list && d.added.size() <= 2000;
+    }
+
+    // public folders: everyone reads (the storefront needs it), only an admin writes
+    match /catalog/{folderId} {
+      allow read: if true;
+      allow create, update: if isAdmin() && !folderId.matches('backup-.*') && validCatalog(request.resource.data);
+      allow delete: if false;
+    }
+
+    // backup folders: admin-only, in both directions
+    match /catalogBackup/{folderId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && folderId.matches('backup-.*') && validCatalog(request.resource.data);
+      allow delete: if false;
+    }
+
     // ----------------------------------------------------------------- orders
     // fields a customer / sales rep may send when creating an order
     function validNewOrder(d, orderId) {
