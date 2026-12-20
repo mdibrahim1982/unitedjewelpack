@@ -191,7 +191,7 @@ export function buildBillCaption(totals) {
     `பெயர்: ${GPAY_NAME}`,
     `நம்பர்:  ${GPAY_NUMBER}`,
     // tap-to-pay link with the total filled in (only when something is due)
-    ...(Number(totals.totalBalance) > 0 ? ["", `Pay on Gpay: ${payLink(totals.totalBalance)}`] : []),
+    ...(Number(totals.totalBalance) > 0 ? ["", `<a href="${payLink(totals.totalBalance)}">`, `  Pay ₹${totals.totalBalance} via Gpay.`, "</a>"] : []),
   ].join("\n");
 }
 
