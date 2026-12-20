@@ -197,7 +197,7 @@ const check = (name, ok, extra = "") => {
   await magentaLine.locator(".dispatch-remove", { hasText: "Remove" }).click(); await page.waitForTimeout(150);
   dialogs = [];
   await card.locator("button", { hasText: "Confirm dispatch" }).click(); await page.waitForTimeout(300);
-  check("the confirmation spells out the added and removed products", dialogs.length === 1 && /60 PC\(s\) across 1 added product/.test(dialogs[0]) && /1 ordered product\(s\) removed/.test(dialogs[0]), dialogs.join("|"));
+  check("Confirm dispatch asks no 'are you sure' pop-up — the tap itself confirms", dialogs.length === 0, dialogs.join("|"));
   const done = (await orders())[0];
   check("order dispatched", done.status === "dispatched");
   check("Crystal: 300 deducted (1000 → 700)", (await physical("ring-boxes", 1)) === 700);
@@ -488,8 +488,8 @@ const check = (name, ok, extra = "") => {
   await mp.goto(`${BASE}#/admin`); await mp.reload(); await mp.waitForTimeout(400);
   await mp.locator(".admin-view-tab", { hasText: "Dispatch" }).click(); await mp.waitForTimeout(200);
   await mp.locator("button", { hasText: "Confirm dispatch" }).first().click(); await mp.waitForTimeout(250);
-  check("phone: confirming uses an in-page dialog (a real tap that allows WhatsApp to open)", (await mp.locator(".confirm-overlay").count()) === 1 && (await mp.evaluate(() => (window.__shared === null))));
-  await mp.locator(".confirm-ok-btn").click(); await mp.waitForTimeout(700);
+  await mp.waitForTimeout(700);
+  check("phone: no pop-up or dialog after Confirm dispatch", (await mp.locator(".confirm-overlay").count()) === 0);
   const sh = await mp.evaluate(() => window.__shared);
   check("phone: after Confirm the share sheet opens by itself with the PDF bill", sh && /^Invoice-WM1-Mobile-Shop\.pdf:application\/pdf$/.test(sh.n[0]), JSON.stringify(sh));
   check("phone: the details are the caption (Total, Old/Total Balance, Gpay)", sh && /Total: 1 item/.test(sh.text) && /Total Balance:/.test(sh.text) && /Gpay/.test(sh.text), sh && sh.text);
