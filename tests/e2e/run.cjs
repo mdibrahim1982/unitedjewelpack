@@ -419,7 +419,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   await page.locator(".dispatch-notify button", { hasText: "Share bill" }).click(); await page.waitForTimeout(200);
   const shared = await page.evaluate(() => window.__shared);
-  check("Share sends the PDF and the message together", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /Old Balance: ₹0\nTotal Balance: ₹1200/.test(shared.text), JSON.stringify(shared));
+  check("Share sends the PDF with a caption that starts at Old Balance and runs to the end", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /^பழைய பில் தொகை:  ₹0\nமொத்த தொகை : ₹1200\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852$/.test(shared.text), JSON.stringify(shared));
 
   // ---- 22. footer status (local build) ----
   await go("");
@@ -514,7 +514,7 @@ const check = (name, ok, extra = "") => {
   check("phone: no pop-up or dialog after Confirm dispatch", (await mp.locator(".confirm-overlay").count()) === 0);
   const sh = await mp.evaluate(() => window.__shared);
   check("phone: after Confirm the share sheet opens by itself with the PDF bill", sh && /^Invoice-WM1-Mobile-Shop\.pdf:application\/pdf$/.test(sh.n[0]), JSON.stringify(sh));
-  check("phone: the details are the caption (Total, Old/Total Balance, Gpay)", sh && /Total: 1 item/.test(sh.text) && /Total Balance:/.test(sh.text) && /Gpay/.test(sh.text), sh && sh.text);
+  check("phone: the caption starts at Old Balance and runs to the Gpay details", sh && /^பழைய பில் தொகை:/.test(sh.text) && /மொத்த தொகை/.test(sh.text) && /Gpay/.test(sh.text) && !/Total: 1 item/.test(sh.text), sh && sh.text);
   check("phone: the result bar stays available (Share again / Download)", (await mp.locator(".dispatch-notify button", { hasText: "Share bill" }).count()) === 1);
   await mctx.close();
 

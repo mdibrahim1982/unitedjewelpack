@@ -178,15 +178,16 @@ export default function AdminDispatch() {
   }
 
   async function shareBill(n) {
-    // Some phones (iPhone WhatsApp) drop the text when a file is shared, so the
-    // message is also copied: paste it into the caption if it comes up empty.
+    // The PDF already lists the items, so its caption starts at Old Balance and runs
+    // to the end (the Bill Caption). Some phones (iPhone WhatsApp) drop the text when
+    // a file is shared, so it is also copied: paste it into the caption if it comes up empty.
     try {
-      navigator.clipboard?.writeText(n.text).catch(() => {});
+      navigator.clipboard?.writeText(n.caption).catch(() => {});
     } catch {
       /* ignore */
     }
     try {
-      await navigator.share({ files: [n.file], text: n.text, title: n.file.name });
+      await navigator.share({ files: [n.file], text: n.caption, title: n.file.name });
     } catch {
       /* cancelled — nothing to do */
     }
