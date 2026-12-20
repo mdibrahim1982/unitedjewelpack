@@ -37,7 +37,7 @@
   var link;
   if (/android/i.test(ua)) {
     // straight into the GPay app; falls back to the normal UPI app chooser
-    link = "intent://upi/pay?" + q + "#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=" + encodeURIComponent("upi://pay?" + q) + ";end";
+    link = "intent://pay?" + q + "#Intent;scheme=upi;package=com.google.android.apps.nbu.paisa.user;S.browser_fallback_url=" + encodeURIComponent("upi://pay?" + q) + ";end";
   } else if (/iphone|ipad|ipod/i.test(ua)) {
     link = "gpay://upi/pay?" + q;
   } else {
@@ -45,7 +45,7 @@
   }
   var btn = document.getElementById("go");
   btn.href = link;
-  if (/android|iphone|ipad|ipod/i.test(ua)) setTimeout(function () { location.href = link; }, 300);
+  // Nothing opens by itself: GPay starts only when the button is tapped.
 })();
 </script>
 </body>
