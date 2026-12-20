@@ -292,6 +292,9 @@ const STRINGS = {
     openWhatsAppBtn: "Send on WhatsApp",
     openWhatsAppHint: "If WhatsApp didn't open by itself, tap this button.",
     notifyClose: "Close",
+    billPreviewBtn: "Preview bill",
+    billPreviewTitle: "Bill {ref}",
+    billPreviewFailed: "Could not draw the bill preview.",
     orderFromLinkOpened: "Order {ref}",
     orderFromLinkGone: "Order {ref} isn't waiting for approval any more (it may already be approved, rejected or dispatched).",
     catUnpublished:
@@ -436,6 +439,9 @@ const STRINGS = {
     openWhatsAppBtn: "வாட்ஸ்அப்பில் அனுப்பு",
     openWhatsAppHint: "வாட்ஸ்அப் தானாகத் திறக்கவில்லை எனில் இந்த பொத்தானை அழுத்தவும்.",
     notifyClose: "மூடு",
+    billPreviewBtn: "பில் முன்னோட்டம்",
+    billPreviewTitle: "பில் {ref}",
+    billPreviewFailed: "பில் முன்னோட்டத்தை உருவாக்க முடியவில்லை.",
     orderFromLinkOpened: "ஆர்டர் {ref}",
     orderFromLinkGone: "ஆர்டர் {ref} இப்போது அங்கீகாரத்திற்காகக் காத்திருக்கவில்லை (ஏற்கனவே அங்கீகரிக்கப்பட்டிருக்கலாம், நிராகரிக்கப்பட்டிருக்கலாம் அல்லது அனுப்பப்பட்டிருக்கலாம்).",
     catUnpublished:

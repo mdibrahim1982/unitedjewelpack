@@ -1425,3 +1425,10 @@ header.site.banner::after{ display:none; }
 .handover h2{ margin:0 0 8px; color:var(--red-d); }
 .handover p{ color:var(--ink-soft); margin:0 0 16px; }
 .sync-status .lock-bad { color: #b00020; font-weight: 600; }
+
+/* Bill preview (picture of the invoice) */
+.bill-preview-overlay{ position:fixed; inset:0; z-index:1200; background:rgba(0,0,0,.55); display:flex; align-items:center; justify-content:center; padding:12px; }
+.bill-preview-box{ background:#fff; border-radius:12px; max-width:720px; width:100%; max-height:94vh; display:flex; flex-direction:column; box-shadow:0 10px 40px rgba(0,0,0,.35); }
+.bill-preview-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid #e5e7eb; }
+.bill-preview-pages{ overflow:auto; padding:10px; display:flex; flex-direction:column; gap:12px; }
+.bill-preview-img{ width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; display:block; }

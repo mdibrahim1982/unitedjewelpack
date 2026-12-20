@@ -93,10 +93,12 @@ function rgb(hex) {
 class Page {
   constructor() {
     this.ops = [];
+    this.cmds = []; // the same drawing, as plain commands, for the picture version of the bill
   }
   px(x) { return x * S; }
   py(y) { return (PAGE_H - y) * S; }
   rect(x, y, w, h, { fill, stroke, lw = 1, r = 0 } = {}) {
+    this.cmds.push({ t: "rect", x, y, w, h, fill, stroke, lw, r });
     const X = this.px(x), Y = this.py(y + h), W = w * S, H = h * S, R = Math.min(r * S, W / 2, H / 2);
     const o = this.ops;
     if (fill) o.push(`${rgb(fill)} rg`);
@@ -119,9 +121,11 @@ class Page {
     o.push(fill && stroke ? "B" : fill ? "f" : "S");
   }
   line(x1, y1, x2, y2, color = "#000000", lw = 1) {
+    this.cmds.push({ t: "line", x1, y1, x2, y2, color, lw });
     this.ops.push(`${rgb(color)} RG ${num(lw * S)} w ${num(this.px(x1))} ${num(this.py(y1))} m ${num(this.px(x2))} ${num(this.py(y2))} l S`);
   }
   circle(cx, cy, r, color, lw) {
+    this.cmds.push({ t: "circle", cx, cy, r, color, lw });
     const X = this.px(cx), Y = this.py(cy), R = r * S, k = 0.5523 * R;
     this.ops.push(
       `${rgb(color)} RG ${num(lw * S)} w ${num(X + R)} ${num(Y)} m ` +
@@ -133,6 +137,7 @@ class Page {
   }
   // (x, y) = left / right / centre of the text and its BASELINE.
   text(str, x, y, { size = 13, bold = false, italic = false, color = "#222222", align = "left", angle = 0 } = {}) {
+    this.cmds.push({ t: "text", str: clean(str), x, y, size, bold, italic, color, align, angle });
     const w = textWidth(str, size, bold);
     const left = align === "right" ? x - w : align === "center" ? x - w / 2 : x;
     const font = bold ? "F2" : italic ? "F3" : "F1";
@@ -148,6 +153,7 @@ class Page {
     }
   }
   alpha(on) {
+    this.cmds.push({ t: "alpha", on });
     this.ops.push(on ? "q /GS1 gs" : "Q");
   }
 }
@@ -170,6 +176,10 @@ const COL = { no: 35, item: 92, price: 335, qty: 418, rate: 502, total: 627 };
 const BOTTOM = PAGE_H - 62; // keep clear of the red footer bar
 
 export function buildInvoicePdf(inv) {
+  return assemble(layoutInvoice(inv));
+}
+
+function layoutInvoice(inv) {
   const biz = {
     name: "United Jewel Pack",
     line1: "Melapalayam , Tirunelveli",
@@ -314,7 +324,67 @@ export function buildInvoicePdf(inv) {
   page.text("Thank you for the business.", 26, fy + 88, { size: 12, color: "#111111" });
   void lastRowsEnd;
 
-  return assemble(pages);
+  return pages;
+}
+
+// ---- The same bill as pictures (one per page), for showing on screen and for
+// sending into the WhatsApp chat, where a picture is visible without opening a file.
+function paintPage(ctx, cmds) {
+  const FONT = 'Helvetica, Arial, "Liberation Sans", sans-serif';
+  const path = (x, y, w, h, r) => {
+    ctx.beginPath();
+    if (r > 0 && ctx.roundRect) ctx.roundRect(x, y, w, h, Math.min(r, w / 2, h / 2));
+    else ctx.rect(x, y, w, h);
+  };
+  for (const c of cmds) {
+    if (c.t === "rect") {
+      path(c.x, c.y, c.w, c.h, c.r);
+      if (c.fill) { ctx.fillStyle = c.fill; ctx.fill(); }
+      if (c.stroke) { ctx.strokeStyle = c.stroke; ctx.lineWidth = c.lw; ctx.stroke(); }
+    } else if (c.t === "line") {
+      ctx.beginPath(); ctx.moveTo(c.x1, c.y1); ctx.lineTo(c.x2, c.y2);
+      ctx.strokeStyle = c.color; ctx.lineWidth = c.lw; ctx.stroke();
+    } else if (c.t === "circle") {
+      ctx.beginPath(); ctx.arc(c.cx, c.cy, c.r, 0, Math.PI * 2);
+      ctx.strokeStyle = c.color; ctx.lineWidth = c.lw; ctx.stroke();
+    } else if (c.t === "text") {
+      ctx.save();
+      ctx.font = `${c.italic ? "italic " : ""}${c.bold ? "bold " : ""}${c.size}px ${FONT}`;
+      ctx.fillStyle = c.color;
+      ctx.textAlign = c.align;
+      ctx.textBaseline = "alphabetic";
+      if (c.angle) {
+        ctx.translate(c.x, c.y);
+        ctx.rotate((-c.angle * Math.PI) / 180); // PDF angles run anticlockwise, the canvas clockwise
+        ctx.textAlign = "center";
+        ctx.fillText(c.str, 0, 0);
+      } else {
+        ctx.fillText(c.str, c.x, c.y);
+      }
+      ctx.restore();
+    } else if (c.t === "alpha") {
+      if (c.on) { ctx.save(); ctx.globalAlpha = 0.55; } else ctx.restore();
+    }
+  }
+}
+
+// → [Blob, …] one JPEG per page. Needs a browser (canvas).
+export async function buildInvoiceImages(inv, { scale = 2, quality = 0.92 } = {}) {
+  const pages = layoutInvoice(inv);
+  const out = [];
+  for (const pg of pages) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(PAGE_W * scale);
+    canvas.height = Math.round(PAGE_H * scale);
+    const ctx = canvas.getContext("2d");
+    ctx.scale(scale, scale);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+    paintPage(ctx, pg.cmds);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob) out.push(blob);
+  }
+  return out;
 }
 
 // ---- PDF file assembly ----

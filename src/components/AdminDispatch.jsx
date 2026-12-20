@@ -1,6 +1,6 @@
 import { isMobileDevice } from "../device";
 import { buildBillCaption } from "../cartShare";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
 import {
@@ -10,7 +10,7 @@ import {
   hasCustomerMobile,
   orderRefOf,
 } from "../cartShare";
-import { buildInvoicePdf } from "../invoicePdf";
+import { buildInvoicePdf, buildInvoiceImages } from "../invoicePdf";
 import { useOrders } from "../ordersStore";
 import { usePhotoStore } from "../photoStore";
 import OrderCard, {
@@ -187,7 +187,7 @@ export default function AdminDispatch() {
       /* ignore */
     }
     try {
-      await navigator.share({ files: [n.file], text: n.caption, title: n.file.name });
+      await navigator.share({ files: n.shareFiles || [n.file], text: n.caption, title: n.file.name });
     } catch {
       /* cancelled — nothing to do */
     }
@@ -215,6 +215,53 @@ export default function AdminDispatch() {
       folderName: translateFolderName(lang, row.folderId, folderOf(row.folderId)?.name || row.folderId),
     }));
     return sentRows;
+  }
+
+  // The bill's figures (shared by the PDF, the picture and the preview).
+  function invoiceFor(order, totals, ref, when = new Date()) {
+    return {
+      invoiceNo: ref,
+      dateText: when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
+      shopName: order.shopName,
+      mobile: order.mobile,
+      location: order.location,
+      rows: totals.rows,
+      itemsTotal: totals.itemsTotal,
+      extra: totals.extra,
+      roundOff: totals.roundOff,
+      total: totals.total,
+      oldBalance: totals.oldBalance,
+      totalBalance: totals.totalBalance,
+    };
+  }
+
+  // Bill preview on screen: { title, urls } (object URLs of the page pictures).
+  const [billPreview, setBillPreview] = useState(null);
+  const previewUrlsRef = useRef([]);
+  function showPreview(title, blobs) {
+    previewUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
+    const urls = blobs.map((b) => URL.createObjectURL(b));
+    previewUrlsRef.current = urls;
+    setBillPreview({ title, urls });
+  }
+  useEffect(() => () => previewUrlsRef.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  useEffect(() => {
+    if (!billPreview) return undefined;
+    const onKey = (e) => e.key === "Escape" && setBillPreview(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [billPreview]);
+
+  // "Preview bill" on an approved order: draws the bill from the figures typed so far.
+  async function previewFor(order) {
+    const r = readOrder(order);
+    const totals = dispatchTotals(order, buildSentRows(order, r), r.oldBalance);
+    try {
+      const blobs = await buildInvoiceImages(invoiceFor(order, totals, orderRefOf(order.id)));
+      showPreview(orderRefOf(order.id), blobs);
+    } catch {
+      setMessage({ type: "error", text: t("billPreviewFailed") });
+    }
   }
 
   // "Bill Caption" next to Confirm dispatch: copies the caption for the figures typed so far.
@@ -275,28 +322,34 @@ export default function AdminDispatch() {
         const totals = dispatchTotals(order, sentRows, r.oldBalance);
         const when = new Date();
         const ref = orderRefOf(order.id);
-        const bytes = buildInvoicePdf({
-          invoiceNo: ref,
-          dateText: when.toLocaleDateString("en-GB", { day: "2-digit", month: "short", year: "numeric" }),
-          shopName: order.shopName,
-          mobile: order.mobile,
-          location: order.location,
-          rows: totals.rows,
-          itemsTotal: totals.itemsTotal,
-          extra: totals.extra,
-          roundOff: totals.roundOff,
-          total: totals.total,
-          oldBalance: totals.oldBalance,
-          totalBalance: totals.totalBalance,
-        });
+        const inv = invoiceFor(order, totals, ref, when);
+        const bytes = buildInvoicePdf(inv);
         const safeShop = String(order.shopName || "customer").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
-        const file = new File([bytes], `Invoice-${ref}-${safeShop || "customer"}.pdf`, { type: "application/pdf" });
+        const baseName = `Invoice-${ref}-${safeShop || "customer"}`;
+        const file = new File([bytes], `${baseName}.pdf`, { type: "application/pdf" });
+        // The bill as pictures too: shown here as a preview, and sent into the chat with the PDF
+        // so the customer sees it without opening a file. (If drawing fails the PDF still goes.)
+        let blobs = [];
+        try {
+          blobs = await buildInvoiceImages(inv);
+        } catch {
+          blobs = [];
+        }
+        const images = blobs.map((b, n) => new File([b], blobs.length > 1 ? `${baseName}-p${n + 1}.jpg` : `${baseName}.jpg`, { type: "image/jpeg" }));
         const text = buildDispatchMessage(order, sentRows, t, qtyText, r.oldBalance);
         // A phone can hand the PDF + message to WhatsApp together; WhatsApp links
         // themselves can only carry text, so elsewhere the PDF is downloaded to attach.
+        // Picture(s) first (the caption sits under the picture), then the PDF.
         let canShareFile = false;
+        let shareFiles = [file];
         try {
-          canShareFile = !!(navigator.canShare && navigator.share && navigator.canShare({ files: [file] }));
+          const can = (files) => !!(navigator.canShare && navigator.share && navigator.canShare({ files }));
+          if (images.length && can([...images, file])) {
+            shareFiles = [...images, file];
+            canShareFile = true;
+          } else {
+            canShareFile = can([file]);
+          }
         } catch {
           canShareFile = false;
         }
@@ -309,7 +362,7 @@ export default function AdminDispatch() {
         }
         // On a phone the PDF is only saved when the person asks for it (button).
         if (!canShareFile && !onPhone) downloadFile(file);
-        const info = { url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile, caption: buildBillCaption(totals) };
+        const info = { url, shop: order.shopName, mobile: order.mobile, file, shareFiles, text, canShareFile, caption: buildBillCaption(totals), ref, blobs };
         setNotify(info);
         // On a phone, open the share sheet straight away: the PDF with the details as its caption.
         // (If the phone refuses because too much time passed since the tap, the button stays.)
@@ -466,6 +519,23 @@ export default function AdminDispatch() {
           {message.text}
         </p>
       )}
+      {billPreview && (
+        <div className="bill-preview-overlay" role="dialog" aria-modal="true" aria-label={t("billPreviewTitle", { ref: billPreview.title })} onClick={() => setBillPreview(null)}>
+          <div className="bill-preview-box" onClick={(e) => e.stopPropagation()}>
+            <div className="bill-preview-head">
+              <strong>{t("billPreviewTitle", { ref: billPreview.title })}</strong>
+              <button type="button" className="btn btn-sm btn-ghost" data-testid="bill-preview-close" onClick={() => setBillPreview(null)}>
+                {t("notifyClose")}
+              </button>
+            </div>
+            <div className="bill-preview-pages">
+              {billPreview.urls.map((u, n) => (
+                <img key={u} src={u} alt={`${billPreview.title} ${n + 1}`} className="bill-preview-img" data-testid="bill-preview-img" />
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
       {notify && (
         <div className="dispatch-notify" role="status">
           <button type="button" className="dispatch-notify-close" aria-label={t("notifyClose")} onClick={() => setNotify(null)}>
@@ -488,6 +558,11 @@ export default function AdminDispatch() {
             >
               {t("dispatchNotifyBtn")}
             </a>
+          )}
+          {notify.blobs && notify.blobs.length > 0 && (
+            <button type="button" className="btn btn-sm btn-ghost" data-testid="bill-preview-sent" onClick={() => showPreview(notify.ref, notify.blobs)}>
+              {t("billPreviewBtn")}
+            </button>
           )}
           <button type="button" className="btn btn-sm btn-ghost" onClick={() => downloadFile(notify.file)}>
             {t("dispatchDownloadBill")}
@@ -680,6 +755,14 @@ export default function AdminDispatch() {
                   onClick={() => copyCaption(captionFor(order), order.id)}
                 >
                   {captionCopied === order.id ? t("billCaptionCopied") : t("billCaptionBtn")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm bill-preview-btn"
+                  disabled={hasError}
+                  onClick={() => previewFor(order)}
+                >
+                  {t("billPreviewBtn")}
                 </button>
                 <button
                   type="button"
