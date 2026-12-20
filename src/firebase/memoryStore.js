@@ -31,6 +31,19 @@ export function createMemoryStore({ persistKey = null, storage = null } = {}) {
     }
   }
 
+  // another page of the same browser wrote the shared copy → reload it and tell our listeners
+  if (persistKey && storage && typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("storage", (e) => {
+      if (e.key !== persistKey || !e.newValue) return;
+      try {
+        db = JSON.parse(e.newValue);
+        for (const s of [...subs]) s.emit();
+      } catch {
+        /* ignore */
+      }
+    });
+  }
+
   function persist() {
     if (persistKey && storage) {
       try {
@@ -89,6 +102,7 @@ export function createMemoryStore({ persistKey = null, storage = null } = {}) {
       return docsIn(collection, query);
     },
 
+    serverTime: () => Date.now(),
     async runTransaction(fn, { maxAttempts = 8 } = {}) {
       for (let attempt = 1; attempt <= maxAttempts; attempt++) {
         const reads = new Map(); // path → version seen
