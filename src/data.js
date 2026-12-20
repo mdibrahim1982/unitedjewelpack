@@ -2,6 +2,15 @@
 // To change the WhatsApp / call number, edit PHONE_NUMBER below.
 export const PHONE_NUMBER = "919444492852";
 
+// Canonical address of the site, used in links sent over WhatsApp (e.g. the
+// admin's "approve this order" link). On localhost the current address is used.
+export const SITE_URL = "https://unitedjewelpack.in/";
+export function adminOrderLink(orderId) {
+  const here = typeof window !== "undefined" ? window.location : null;
+  const base = here && /^(localhost|127\.|192\.168\.)/.test(here.hostname) ? here.origin + here.pathname : SITE_URL;
+  return `${base}#/admin?order=${encodeURIComponent(orderId)}`;
+}
+
 export const waLink = (msg) =>
   `https://wa.me/${PHONE_NUMBER}?text=${encodeURIComponent(msg)}`;
 

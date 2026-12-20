@@ -34,7 +34,11 @@ import { PricingProvider } from "./pricingStore";
 function parseRoute(hash, folderSlugs) {
   const withoutPrefix = hash.replace(/^#\/?/, "");
   const [raw, queryString] = withoutPrefix.split("?");
-  if (raw === "admin") return { name: "admin" };
+  if (raw === "admin") {
+    // #/admin?order=<id> is the "approve this order" link sent in the order's WhatsApp message
+    const orderId = new URLSearchParams(queryString || "").get("order");
+    return { name: "admin", orderId: orderId || null };
+  }
   if (raw === "sales") return { name: "sales" };
   if (folderSlugs.includes(raw)) {
     const params = new URLSearchParams(queryString || "");
@@ -78,8 +82,9 @@ function AppRoutes() {
   }
 
   function openAdmin() {
-    window.location.hash = "/admin";
-    setRoute({ name: "admin" });
+    // keep "?order=…" when the admin arrives from an approve link and then signs in
+    if (!/^#\/admin/.test(window.location.hash)) window.location.hash = "/admin";
+    setRoute(parseRoute(window.location.hash, folderSlugs));
   }
 
   function openSalesRep() {
@@ -108,7 +113,7 @@ function AppRoutes() {
 
       {route.name === "admin" &&
         (isAdmin ? (
-          <AdminDashboard onGoToSite={goHome} />
+          <AdminDashboard onGoToSite={goHome} openOrderId={route.orderId} />
         ) : (
           <AdminLogin onSuccess={openAdmin} />
         ))}

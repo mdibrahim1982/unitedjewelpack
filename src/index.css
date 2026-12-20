@@ -1390,3 +1390,34 @@ header.site.banner::after{ display:none; }
 .update-banner .btn{ background:#fff; color:var(--red-d); border-color:#fff; }
 .catalog-publish{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:10px; }
 .catalog-publish .mock-data-help{ flex:1 1 260px; }
+
+/* ---------- phone fixes: cart buttons on one line, tabs on one row, WhatsApp result sheet ---------- */
+.order-open-wa{ display:inline-flex; align-items:center; justify-content:center; gap:8px; margin-top:12px; text-decoration:none; }
+.order-open-wa-hint{ display:block; margin-top:6px; color:var(--ink-soft); }
+.dispatch-notify{ position:relative; }
+.dispatch-notify-close{
+  position:absolute; top:6px; right:8px; width:28px; height:28px; border-radius:50%;
+  border:none; background:transparent; color:var(--ink-soft); font-size:15px; cursor:pointer;
+}
+@media (max-width:640px){
+  .cart-footer-actions{ flex-wrap:nowrap; gap:8px; }
+  .cart-footer-actions .btn{ white-space:nowrap; padding-left:12px; padding-right:12px; font-size:14px; }
+  .cart-order-btn{ min-width:0; }
+  .admin-view-tabs{ flex-wrap:nowrap; gap:3px; padding:5px; overflow-x:auto; scrollbar-width:none; }
+  .admin-view-tabs::-webkit-scrollbar{ display:none; }
+  .admin-view-tab{ flex:1 1 auto; white-space:nowrap; padding:8px 9px; font-size:12.5px; }
+  .admin-view-tab .admin-tab-badge{ margin-left:4px; min-width:16px; height:16px; font-size:10px; }
+  /* the dispatch result stays on screen however far down the order list is scrolled */
+  .dispatch-notify{
+    position:fixed; left:10px; right:10px; z-index:160;
+    bottom:calc(10px + var(--safe-bottom, 0px));
+    background:var(--paper); border:1px solid var(--line); border-radius:14px;
+    padding:14px 14px 12px; box-shadow:0 10px 30px rgba(43,26,28,.28);
+    display:flex; flex-direction:column; gap:8px; max-height:70vh; overflow:auto;
+  }
+  .dispatch-notify .btn{ width:100%; justify-content:center; text-align:center; }
+}
+@media (max-width:360px){
+  .admin-view-tab{ padding:8px 6px; font-size:12px; }
+}
+.order-card-focus{ box-shadow:0 0 0 3px var(--red); animation:photo-highlight-pulse 1.8s ease-out 2; }

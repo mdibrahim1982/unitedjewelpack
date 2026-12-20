@@ -30,7 +30,8 @@ export function buildCartOrderMessage(
   shopDetails = {},
   orderRef = "",
   tr = (key) => key,
-  folderNameOf = (it) => it.folderName
+  folderNameOf = (it) => it.folderName,
+  approveUrl = ""
 ) {
   const unitOf = (it) => {
     const own = Number(it.unitPrice);
@@ -81,6 +82,7 @@ export function buildCartOrderMessage(
       pcs: totalPieces,
       total: totalValue,
     }),
+    ...(approveUrl ? ["", tr("wa_approveLink", { url: approveUrl })] : []),
     "",
     tr("wa_closing"),
   ];
@@ -93,10 +95,11 @@ export function whatsappCartOrderLink(
   shopDetails = {},
   orderRef = "",
   tr,
-  folderNameOf
+  folderNameOf,
+  approveUrl = ""
 ) {
   return waLink(
-    buildCartOrderMessage(items, extraAmount, shopDetails, orderRef, tr, folderNameOf)
+    buildCartOrderMessage(items, extraAmount, shopDetails, orderRef, tr, folderNameOf, approveUrl)
   );
 }
 
