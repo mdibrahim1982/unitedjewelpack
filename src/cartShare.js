@@ -107,40 +107,65 @@ export function whatsappCartOrderLink(
 // total follows the same rule as the cart: rate × pieces, plus any extra
 // charge on the order, rounded to the nearest rupee with the round-off shown.
 // The GPay block is fixed text (not translated) so the details stay exact.
-export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) => `${p} pc`) {
-  const rows = sent.filter((s) => s.pieces > 0);
-  const unitOf = (s) => (Number(s.unitPrice) > 0 ? Number(s.unitPrice) : 0);
-  const itemsTotal = rows.reduce((sum, s) => sum + s.pieces * unitOf(s), 0);
+// Figures shared by the WhatsApp message and the PDF bill, so they always agree.
+// `sent` = [{ caption, folderName, pieces, unitPrice }] (only what was dispatched).
+export function dispatchTotals(order, sent, oldBalance = 0) {
+  const rows = sent
+    .filter((s) => s.pieces > 0)
+    .map((s) => {
+      const unitPrice = Number(s.unitPrice) > 0 ? Number(s.unitPrice) : 0;
+      return { ...s, unitPrice, amount: Math.round(s.pieces * unitPrice * 100) / 100 };
+    });
+  const itemsTotal = rows.reduce((sum, r) => sum + r.amount, 0);
   const extra = Number(order.extraAmount) > 0 ? Number(order.extraAmount) : 0;
-  const { amount, rounded: totalValue, roundOff } = roundTotal(itemsTotal + extra);
-  const totalPieces = rows.reduce((sum, s) => sum + s.pieces, 0);
+  const { amount, rounded: total, roundOff } = roundTotal(itemsTotal + extra);
+  const old = Number.isFinite(Number(oldBalance)) ? Number(oldBalance) : 0;
+  return {
+    rows,
+    itemsTotal,
+    extra,
+    amount,
+    roundOff,
+    total,
+    totalPieces: rows.reduce((sum, r) => sum + r.pieces, 0),
+    oldBalance: old,
+    totalBalance: total + old, // this order's total + what the customer already owed
+  };
+}
+
+export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) => `${p} pc`, oldBalance = 0) {
+  const d = dispatchTotals(order, sent, oldBalance);
   const shop = (order.shopName || "").trim();
 
   const itemLine = (s, i) =>
     `${i + 1}. ${s.caption || tr("wa_untitled")} — ${s.folderName} — ${qtyText(s.pieces)}` +
-    (unitOf(s) === 0
+    (s.unitPrice === 0
       ? ` — ${tr("wa_priceOnRequest")}`
-      : ` — ₹${unitOf(s)}/pc — ₹${s.pieces * unitOf(s)}`);
+      : ` — ₹${s.unitPrice}/pc — ₹${s.amount}`);
 
   return [
     tr("wd_greeting", { shop }),
     tr("wd_dispatched", { ref: orderRefOf(order.id) }),
     "",
-    ...rows.map(itemLine),
-    ...(extra > 0 ? ["", tr("wa_extraCharge", { value: extra })] : []),
-    ...(roundOff !== 0
+    ...d.rows.map(itemLine),
+    ...(d.extra > 0 ? ["", tr("wa_extraCharge", { value: d.extra })] : []),
+    ...(d.roundOff !== 0
       ? [
           "",
-          tr("wa_amount", { value: amount }),
-          tr("wa_roundOff", { sign: roundOff > 0 ? "+" : "-", value: Math.abs(roundOff) }),
+          tr("wa_amount", { value: d.amount }),
+          tr("wa_roundOff", { sign: d.roundOff > 0 ? "+" : "-", value: Math.abs(d.roundOff) }),
         ]
       : []),
     "",
-    tr(rows.length === 1 ? "wa_total_one" : "wa_total_other", {
-      count: rows.length,
-      pcs: totalPieces,
-      total: totalValue,
+    tr(d.rows.length === 1 ? "wa_total_one" : "wa_total_other", {
+      count: d.rows.length,
+      pcs: d.totalPieces,
+      total: d.total,
     }),
+    "",
+    // Fixed English labels, like the GPay block below them.
+    `Old Balance: ₹${d.oldBalance}`,
+    `Total Balance: ₹${d.totalBalance}`,
     "",
     "Gpay",
     "----",
@@ -151,8 +176,8 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
   ].join("\n");
 }
 
-export function whatsappDispatchLink(order, sent, tr, qtyText) {
-  return waLinkTo(order.mobile, buildDispatchMessage(order, sent, tr, qtyText));
+export function whatsappDispatchLink(order, sent, tr, qtyText, oldBalance = 0) {
+  return waLinkTo(order.mobile, buildDispatchMessage(order, sent, tr, qtyText, oldBalance));
 }
 
 // A usable customer number: 10 digits starting 6–9 (same rule as the order form).

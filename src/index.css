@@ -1368,3 +1368,5 @@ header.site.banner::after{ display:none; }
   box-shadow:0 6px 14px rgba(37,211,102,.30);
 }
 .dispatch-wa-btn:hover{ background:#1EBE5A; }
+.dispatch-balance{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:10px 0; font-size:13.5px; color:var(--ink-soft); }
+.dispatch-balance-input{ width:130px; }
