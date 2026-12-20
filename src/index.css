@@ -1096,18 +1096,16 @@ header.site.banner::after{ display:none; }
   display:flex; align-items:center; gap:14px; min-width:0;
   text-align:left; color:#fff; cursor:pointer;
 }
-.banner-mono{
-  width:56px; height:56px; border-radius:18px; flex:none;
-  display:flex; align-items:center; justify-content:center;
-  font-family:'Fredoka','Fraunces',serif; font-weight:700; font-size:18px; letter-spacing:.5px;
-  background:rgba(255,255,255,.18); border:2px solid rgba(255,255,255,.6);
-  box-shadow:0 8px 18px rgba(0,0,0,.20), inset 0 0 0 3px rgba(255,255,255,.10);
+.banner-logo{
+  width:68px; height:68px; flex:none; display:block; border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 3px rgba(255,255,255,.85), 0 8px 18px rgba(0,0,0,.28);
 }
 .banner-text{ display:flex; flex-direction:column; min-width:0; }
 .banner-title{
-  font-family:'Fredoka','Fraunces',serif; font-weight:700;
-  font-size:30px; line-height:1.08; letter-spacing:.2px;
-  text-shadow:0 2px 8px rgba(0,0,0,.20);
+  font-family:'Fredoka','Fraunces',serif; font-weight:500;
+  font-size:26px; line-height:1.1; letter-spacing:.3px;
+  text-shadow:0 1px 4px rgba(0,0,0,.18);
   overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
 }
 .banner-subtitle{
@@ -1147,8 +1145,8 @@ header.site.banner::after{ display:none; }
 @media (max-width:700px){
   header.site.banner{ position:relative; }
   .banner-inner{ padding:14px 16px; }
-  .banner-title{ font-size:23px; }
-  .banner-mono{ width:46px; height:46px; border-radius:14px; font-size:15px; }
+  .banner-title{ font-size:21px; }
+  .banner-logo{ width:54px; height:54px; }
   .banner-actions{ width:100%; justify-content:flex-start; }
   .banner-who{ padding:7px 16px; }
 }

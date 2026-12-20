@@ -9,6 +9,14 @@ export function normaliseMobile(raw) {
   return digits;
 }
 
+// Used while TYPING in a mobile field: keeps digits only and never more than 10.
+// A pasted "+91 98765 43210" / "098765 43210" is still understood (the 91 / 0
+// prefix is dropped first), so people can paste a number as they have it saved.
+export function limitMobile(raw) {
+  const digits = normaliseMobile(raw);
+  return digits.slice(0, 10);
+}
+
 // Returns { ok, values, errors } — errors holds CODES ("required" |
 // "mobile_invalid"), not text, so each screen can word them itself.
 export function validateDetails({ shopName, location, mobile } = {}) {
