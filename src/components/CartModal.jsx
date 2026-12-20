@@ -17,6 +17,8 @@ import { useOrders } from "../ordersStore";
 import { usePricing, formatMoney, parseStock, PCS_PER_UNIT } from "../pricingStore";
 import { whatsappCartOrderLink, orderRefOf } from "../cartShare";
 import WhatsAppIcon from "./WhatsAppIcon";
+import { isMobileDevice } from "../device";
+import { adminOrderLink } from "../data";
 
 export default function CartModal({ onClose }) {
   const { t, lang } = useLanguage();
@@ -162,12 +164,19 @@ export default function CartModal({ onClose }) {
     // So the WhatsApp tab is opened NOW (blank) and pointed at the message once
     // the order is safely saved. If saving fails, the blank tab is closed and
     // nothing is sent.
+    // On a phone that blank tab is exactly what stops WhatsApp from opening
+    // (a background tab can't hand over to the app), so phones skip it: they
+    // navigate this tab to the WhatsApp link once the order is saved, and a
+    // real "Open WhatsApp" button is shown as well in case that is refused.
+    const onPhone = isMobileDevice();
     let popup = null;
-    try {
-      popup = window.open("about:blank", "_blank");
-      if (popup) popup.opener = null;
-    } catch {
-      popup = null;
+    if (!onPhone) {
+      try {
+        popup = window.open("about:blank", "_blank");
+        if (popup) popup.opener = null;
+      } catch {
+        popup = null;
+      }
     }
 
     try {
@@ -194,10 +203,11 @@ export default function CartModal({ onClose }) {
         details,
         orderRefOf(result.id),
         t,
-        (it) => translateFolderName(lang, it.folderSlug, it.folderName)
+        (it) => translateFolderName(lang, it.folderSlug, it.folderName),
+        adminOrderLink(result.id)
       );
       if (popup) popup.location.href = url;
-      else window.open(url, "_blank", "noopener,noreferrer");
+      else if (!onPhone) window.open(url, "_blank", "noopener,noreferrer");
 
       // Give back anything an OLD cart line had debited (new lines never
       // debit), then empty the cart — the order now lives in the pending queue.
@@ -210,7 +220,9 @@ export default function CartModal({ onClose }) {
         ref: orderRefOf(result.id),
         name: details.shopName,
         staff: isStaff,
+        waUrl: onPhone || !popup ? url : null,
       });
+      if (onPhone) setTimeout(() => window.location.assign(url), 500);
     } finally {
       placingRef.current = false;
       setPlacing(false);
@@ -302,6 +314,14 @@ export default function CartModal({ onClose }) {
             <p className="order-success-ref">
               {t("orderSuccessRef", { ref: notice.ref })}
             </p>
+            {notice.waUrl && (
+              <>
+                <a className="btn btn-solid order-open-wa" href={notice.waUrl} rel="noopener noreferrer">
+                  <WhatsAppIcon size={18} /> {t("openWhatsAppBtn")}
+                </a>
+                <small className="order-open-wa-hint">{t("openWhatsAppHint")}</small>
+              </>
+            )}
           </div>
         )}
         {notice && notice.type !== "success" && (

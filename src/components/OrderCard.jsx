@@ -77,7 +77,7 @@ export default function OrderCard({ order, lineExtra, lineClass, afterLines, chi
   const qtyText = useQtyText();
 
   return (
-    <article className={"order-card order-card-" + order.status}>
+    <article id={`order-${order.id}`} className={"order-card order-card-" + order.status}>
       <header className="order-card-head">
         <div>
           <div className="order-card-title">

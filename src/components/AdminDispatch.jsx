@@ -1,3 +1,4 @@
+import { isMobileDevice } from "../device";
 import { useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
@@ -201,8 +202,11 @@ export default function AdminDispatch() {
     // Browsers (iOS Safari especially) only open a new tab straight from a tap,
     // and saving may take a network round-trip — so open the WhatsApp tab now
     // (blank) and fill it in once the dispatch is saved. If saving fails, close it.
+    // Phones skip the blank tab (it stops the WhatsApp app from opening); there the
+    // result panel below offers real buttons: Share (PDF + message) and Open WhatsApp.
+    const onPhone = isMobileDevice();
     let popup = null;
-    if (notifyCustomer) {
+    if (notifyCustomer && !onPhone) {
       try {
         popup = window.open("about:blank", "_blank");
         if (popup) popup.opener = null;
@@ -263,11 +267,12 @@ export default function AdminDispatch() {
         const url = notifyCustomer ? whatsappDispatchLink(order, sentRows, t, qtyText, r.oldBalance) : null;
         if (notifyCustomer) {
           if (popup) popup.location.href = url;
-          else window.open(url, "_blank", "noopener,noreferrer");
+          else if (!onPhone) window.open(url, "_blank", "noopener,noreferrer");
         } else {
           setMessage({ type: "ok", text: t("dispatchNoMobile") });
         }
-        if (!canShareFile) downloadFile(file);
+        // On a phone the PDF is only saved when the person asks for it (button).
+        if (!canShareFile && !onPhone) downloadFile(file);
         setNotify({ url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile });
       } else if (popup) {
         popup.close();
@@ -422,7 +427,10 @@ export default function AdminDispatch() {
         </p>
       )}
       {notify && (
-        <div className="dispatch-notify">
+        <div className="dispatch-notify" role="status">
+          <button type="button" className="dispatch-notify-close" aria-label={t("notifyClose")} onClick={() => setNotify(null)}>
+            ✕
+          </button>
           {notify.canShareFile && (
             <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>
               {t("dispatchShareBill")}
@@ -432,7 +440,7 @@ export default function AdminDispatch() {
             <a
               className={"btn btn-sm " + (notify.canShareFile ? "btn-ghost" : "dispatch-wa-btn")}
               href={notify.url}
-              target="_blank"
+              {...(isMobileDevice() ? {} : { target: "_blank" })}
               rel="noopener noreferrer"
             >
               {t("dispatchNotifyBtn")}

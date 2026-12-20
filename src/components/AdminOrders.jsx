@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useLanguage } from "../i18n";
 import { useOrders } from "../ordersStore";
+import { orderRefOf } from "../cartShare";
 import OrderCard, {
   describeOrderError,
   useStockLookup,
@@ -10,13 +11,26 @@ import OrderCard, {
 //   Approve → reserves the ordered pieces (physical stock is NOT touched).
 //   Reject / Cancel → no stock change (nothing was reserved yet).
 // Approved orders move to the Dispatch tab.
-export default function AdminOrders() {
+export default function AdminOrders({ focusOrderId = null }) {
   const { t } = useLanguage();
   const { orders, pendingOrders, approveOrder, rejectOrder, cancelOrder } =
     useOrders();
   const { availableOf } = useStockLookup();
   const [message, setMessage] = useState(null);
   const [busyId, setBusyId] = useState(null);
+
+  // Arrived from the "approve this order" link in the WhatsApp message:
+  // scroll to that order and highlight it (approving still needs a click).
+  const focused = focusOrderId ? orders.find((o) => o.id === focusOrderId) : null;
+  const focusedPending = !!(focused && focused.status === "pending");
+  useEffect(() => {
+    if (!focusedPending) return;
+    const el = document.getElementById(`order-${focusOrderId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("order-card-focus");
+    }
+  }, [focusedPending, focusOrderId]);
 
   const captionOf = (key) => {
     for (const o of orders) {
@@ -49,6 +63,12 @@ export default function AdminOrders() {
   return (
     <div className="admin-orders">
       <p className="admin-note">{t("ordersNote")}</p>
+
+      {focused && !focusedPending && (
+        <p className="cart-notice cart-notice-error" role="status">
+          {t("orderFromLinkGone", { ref: orderRefOf(focused.id) })}
+        </p>
+      )}
 
       {message && (
         <p

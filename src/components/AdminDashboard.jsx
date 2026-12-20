@@ -27,7 +27,7 @@ function fileToDataUrl(file) {
   });
 }
 
-export default function AdminDashboard({ onGoToSite }) {
+export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
   const { t, lang } = useLanguage();
   const {
     folders,
@@ -46,7 +46,7 @@ export default function AdminDashboard({ onGoToSite }) {
   const backupFolders = folders.filter((f) => f.adminOnly);
 
   const [activeSlug, setActiveSlug] = useState(publicFolders[0]?.slug || null);
-  const [view, setView] = useState("folders");
+  const [view, setView] = useState(openOrderId ? "orders" : "folders");
   const { pendingOrders, approvedOrders } = useOrders();
   const [mockInfo] = useState(() => mockStatus());
   const [mockFlash, setMockFlash] = useState(() => {
@@ -512,7 +512,7 @@ export default function AdminDashboard({ onGoToSite }) {
       {view === "inventory" ? (
         <AdminInventory />
       ) : view === "orders" ? (
-        <AdminOrders />
+        <AdminOrders focusOrderId={openOrderId} />
       ) : view === "dispatch" ? (
         <AdminDispatch />
       ) : (
