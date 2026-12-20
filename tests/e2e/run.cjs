@@ -395,7 +395,7 @@ const check = (name, ok, extra = "") => {
   const cardBtns = await page.locator(".order-card-approved button").allInnerTexts();
   check("Bill Caption button is on the order card right after Confirm dispatch", cardBtns.map((t) => t.trim()).indexOf("Bill Caption") === cardBtns.map((t) => t.trim()).indexOf("Confirm dispatch") + 1, JSON.stringify(cardBtns));
   await page.locator(".order-card-approved .dispatch-caption-btn").click(); await page.waitForTimeout(150);
-  check("…and copies the caption using the old balance typed so far (before dispatching)", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\n<a href=\"upi://pay?pa=md.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=4100.00&cu=INR&tn=United%20Jewel%20Pack%20bill\">\n  Pay ₹4100 via Gpay.\n</a>", await page.evaluate(() => window.__copied));
+  check("…and copies the caption using the old balance typed so far (before dispatching)", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\nGpay ல்  செலுத்த  கீழை உள்ள லிங்க்கை கிளிக் செய்யவும்: ⬇️\n\nupi://pay?pa=md.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=4100.00&cu=INR&tn=United%20Jewel%20Pack%20bill", await page.evaluate(() => window.__copied));
   check("the dispatch has not happened by copying", (await physical("ring-boxes", 1)) === 1000);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("button", { hasText: "Confirm dispatch" }).first().click()]);
   await page.waitForTimeout(300);
@@ -410,7 +410,7 @@ const check = (name, ok, extra = "") => {
   check("a 'Download bill PDF' button is offered", (await page.locator(".dispatch-notify button", { hasText: "Download bill PDF" }).count()) === 1);
   await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
   await page.locator(".dispatch-notify button", { hasText: "Bill Caption" }).click(); await page.waitForTimeout(150);
-  check("'Bill Caption' copies the Tamil caption with Old Balance, Total Balance and the Gpay block", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\n<a href=\"upi://pay?pa=md.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=4100.00&cu=INR&tn=United%20Jewel%20Pack%20bill\">\n  Pay ₹4100 via Gpay.\n</a>", await page.evaluate(() => window.__copied));
+  check("'Bill Caption' copies the Tamil caption with Old Balance, Total Balance and the Gpay block", (await page.evaluate(() => window.__copied)) === "பழைய பில் தொகை:  ₹500\nமொத்த தொகை : ₹4100\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\nGpay ல்  செலுத்த  கீழை உள்ள லிங்க்கை கிளிக் செய்யவும்: ⬇️\n\nupi://pay?pa=md.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=4100.00&cu=INR&tn=United%20Jewel%20Pack%20bill", await page.evaluate(() => window.__copied));
   check("…and the button confirms with 'Copied'", /Copied/.test(await page.locator(".dispatch-notify .dispatch-caption-btn").innerText()));
   // phone path: the browser can share files → the Share button hands PDF + message to WhatsApp together
   await reset({ "1": 1000 }, { ujp_orders: [seedApproved("wd4", "Mobile Shop", [[1, 150, "Crystal Round Box"]])] });
@@ -419,7 +419,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   await page.locator(".dispatch-notify button", { hasText: "Share bill" }).click(); await page.waitForTimeout(200);
   const shared = await page.evaluate(() => window.__shared);
-  check("Share sends the PDF with a caption that starts at Old Balance and runs to the end", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /^பழைய பில் தொகை:  ₹0\nமொத்த தொகை : ₹1200\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\n<a href=\"upi:\/\/pay\?pa=md\.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=1200\.00&cu=INR&tn=United%20Jewel%20Pack%20bill\">\n  Pay ₹1200 via Gpay\.\n<\/a>$/.test(shared.text), JSON.stringify(shared));
+  check("Share sends the PDF with a caption that starts at Old Balance and runs to the end", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /^பழைய பில் தொகை:  ₹0\nமொத்த தொகை : ₹1200\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\nGpay ல்  செலுத்த  கீழை உள்ள லிங்க்கை கிளிக் செய்யவும்: ⬇️\n\nupi:\/\/pay\?pa=md\.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=1200\.00&cu=INR&tn=United%20Jewel%20Pack%20bill$/.test(shared.text), JSON.stringify(shared));
 
   // ---- 22. footer status (local build) ----
   await go("");
