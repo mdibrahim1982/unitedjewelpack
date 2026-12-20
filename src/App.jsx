@@ -9,6 +9,8 @@ import CustomerLogin from "./components/CustomerLogin";
 import SalesRepDashboard from "./components/SalesRepDashboard";
 import Footer from "./components/Footer";
 import UpdateBanner from "./components/UpdateBanner";
+import HandedOver from "./components/HandedOver";
+import { announceOrderLink, listenOrderLinks } from "./adminLinkSync";
 import WhatsAppFloat from "./components/WhatsAppFloat";
 import BackToTopFloat from "./components/BackToTopFloat";
 import CartFloat from "./components/CartFloat";
@@ -62,6 +64,31 @@ function AppRoutes() {
     parseRoute(window.location.hash, folderSlugs)
   );
   const [cartOpen, setCartOpen] = useState(false);
+  const [handedOver, setHandedOver] = useState(false);
+
+  // An approve link opened a new tab: if another tab of this browser is a signed-in
+  // admin, let that tab show the order and step aside here.
+  useEffect(() => {
+    if (route.name !== "admin" || !route.orderId || isAdmin) return;
+    announceOrderLink(route.orderId).then((taken) => {
+      if (!taken) return;
+      setHandedOver(true);
+      try { window.close(); } catch { /* only allowed for tabs a script opened */ }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // …and the signed-in admin tab takes the link over.
+  useEffect(() => {
+    return listenOrderLinks((orderId) => {
+      if (!isAdmin) return false;
+      window.location.hash = `/admin?order=${encodeURIComponent(orderId)}`;
+      setRoute(parseRoute(window.location.hash, folderSlugs));
+      try { window.focus(); } catch { /* ignore */ }
+      return true;
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAdmin, folders.length]);
 
   useEffect(() => {
     const onHashChange = () =>
@@ -100,6 +127,8 @@ function AppRoutes() {
   // The company slogan lives in the footer and is for CUSTOMERS only (anyone
   // who isn't staff) and only on the landing (home) page.
   const showSlogan = !isAdmin && !isSalesRep && route.name === "home";
+
+  if (handedOver) return <HandedOver onStay={() => setHandedOver(false)} />;
 
   return (
     <>

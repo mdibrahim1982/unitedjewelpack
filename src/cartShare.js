@@ -179,6 +179,20 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
   ].join("\n");
 }
 
+// Text for the "Bill Caption" button: pasted as the caption under the PDF bill.
+// Always in Tamil with the GPay block, whatever language the admin is using.
+export function buildBillCaption(totals) {
+  return [
+    `பழைய பில் தொகை:  ₹${totals.oldBalance}`,
+    `மொத்த தொகை : ₹${totals.totalBalance}`,
+    "",
+    "Gpay",
+    "-----",
+    `பெயர்: ${GPAY_NAME}`,
+    `நம்பர்:  ${GPAY_NUMBER}`,
+  ].join("\n");
+}
+
 export function whatsappDispatchLink(order, sent, tr, qtyText, oldBalance = 0) {
   return waLinkTo(order.mobile, buildDispatchMessage(order, sent, tr, qtyText, oldBalance));
 }

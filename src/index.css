@@ -1421,3 +1421,6 @@ header.site.banner::after{ display:none; }
   .admin-view-tab{ padding:8px 6px; font-size:12px; }
 }
 .order-card-focus{ box-shadow:0 0 0 3px var(--red); animation:photo-highlight-pulse 1.8s ease-out 2; }
+.handover{ max-width:460px; margin:18vh auto 0; padding:24px 20px; text-align:center; }
+.handover h2{ margin:0 0 8px; color:var(--red-d); }
+.handover p{ color:var(--ink-soft); margin:0 0 16px; }
