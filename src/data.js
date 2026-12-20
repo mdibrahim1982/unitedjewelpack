@@ -24,6 +24,11 @@ export const waLinkTo = (mobile, msg) => {
 // Payment details appended to the "your order is dispatched" WhatsApp message.
 export const GPAY_NAME = "MOHAMED IBRAHIM";
 export const GPAY_NUMBER = "9444492852";
+// UPI ID that the "pay" link sends the money to (a public payee address, not a secret).
+export const GPAY_UPI = "md.ibrahim1982@oksbi";
+// A tappable https link (WhatsApp does not make upi:// links tappable). The page behind it,
+// public/pay.html, opens GPay with the payee and this amount filled in.
+export const payLink = (amount) => `${SITE_URL}pay.html?am=${Math.round(Number(amount) * 100) / 100}`;
 
 export const GENERIC_MSG =
   "Hi! I'd like to know more about your ring box collection and wholesale pricing.";

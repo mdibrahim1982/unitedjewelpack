@@ -1,4 +1,4 @@
-import { waLink, waLinkTo, GPAY_NAME, GPAY_NUMBER } from "./data";
+import { waLink, waLinkTo, GPAY_NAME, GPAY_NUMBER, payLink } from "./data";
 import { roundTotal } from "./money";
 import { PCS_PER_UNIT } from "./pricingStore";
 
@@ -190,6 +190,8 @@ export function buildBillCaption(totals) {
     "-----",
     `பெயர்: ${GPAY_NAME}`,
     `நம்பர்:  ${GPAY_NUMBER}`,
+    // tap-to-pay link with the total filled in (only when something is due)
+    ...(Number(totals.totalBalance) > 0 ? ["", `Pay on Gpay: ${payLink(totals.totalBalance)}`] : []),
   ].join("\n");
 }
 
