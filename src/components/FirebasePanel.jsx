@@ -10,7 +10,8 @@ import { readLocalData, planMigration, runMigration } from "../firebase/migratio
 // still sitting in this browser into Firestore.
 export default function FirebasePanel() {
   const { t } = useLanguage();
-  const { remoteError, clearRemoteError } = usePhotoStore();
+  const { remoteError, clearRemoteError, unpublishedCatalog, publishCatalog } = usePhotoStore();
+  const [pubBusy, setPubBusy] = useState(false);
   const plan = useMemo(() => planMigration(readLocalData(localStorage)), []);
   const [meta, setMeta] = useState(undefined); // undefined = loading, null = never migrated
   const [busy, setBusy] = useState(false);
@@ -56,6 +57,16 @@ export default function FirebasePanel() {
     }
   }
 
+  async function handlePublish() {
+    if (pubBusy) return;
+    if (!window.confirm(t("catPublishConfirm"))) return;
+    setPubBusy(true);
+    setStatus(null);
+    const r = await publishCatalog();
+    setPubBusy(false);
+    setStatus(r.ok ? { type: "ok", text: t("catPublished") } : { type: "error", text: t("fbErr_write") });
+  }
+
   const writeError = !remoteError
     ? null
     : remoteError.code === "below_reserved"
@@ -90,6 +101,20 @@ export default function FirebasePanel() {
             disabled={busy || plan.problems.length > 0}
           >
             {busy ? t("fbCopying") : t("fbCopyBtn")}
+          </button>
+        </div>
+      )}
+      {unpublishedCatalog && (
+        <div className="catalog-publish">
+          <span className="mock-data-help">
+            {t("catUnpublished", {
+              hidden: unpublishedCatalog.hidden,
+              backedUp: unpublishedCatalog.backedUp,
+              renamed: unpublishedCatalog.renamed,
+            })}
+          </span>
+          <button className="btn btn-solid btn-sm" onClick={handlePublish} disabled={pubBusy}>
+            {pubBusy ? t("fbCopying") : t("catPublishBtn")}
           </button>
         </div>
       )}
