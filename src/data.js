@@ -26,9 +26,10 @@ export const GPAY_NAME = "MOHAMED IBRAHIM";
 export const GPAY_NUMBER = "9444492852";
 // UPI ID that the "pay" link sends the money to (a public payee address, not a secret).
 export const GPAY_UPI = "md.ibrahim1982@oksbi";
-// A tappable https link (WhatsApp does not make upi:// links tappable). The page behind it,
-// public/pay.html, opens GPay with the payee and this amount filled in.
-export const payLink = (amount) => `${SITE_URL}pay.html?am=${Math.round(Number(amount) * 100) / 100}`;
+// The UPI payment link with the amount filled in (opens a UPI app such as GPay).
+// Note: some apps (WhatsApp included) show custom links like upi:// as plain text.
+export const payLink = (amount) =>
+  `upi://pay?pa=${encodeURIComponent(GPAY_UPI)}&pn=${encodeURIComponent(GPAY_NAME)}&am=${Number(amount).toFixed(2)}&cu=INR&tn=${encodeURIComponent("United Jewel Pack bill")}`;
 
 export const GENERIC_MSG =
   "Hi! I'd like to know more about your ring box collection and wholesale pricing.";
