@@ -331,6 +331,27 @@ const check = (name, ok, extra = "") => {
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   check("Escape closes the cart", (await page.locator(".cart-panel").count()) === 0);
 
+  console.log("\n18. Folders tab: Edit name / Edit price answer Enter and Escape");
+  await reset({ "1": 1000 }); await role("admin"); await go("admin"); await adminTab("Folders");
+  const fcard = page.locator(".admin-photo-card").first();
+  check("first card is Crystal Round Box (id 1)", /Crystal Round Box/.test(await fcard.innerText()));
+  await fcard.locator("button", { hasText: /^Edit$|Edit name/ }).first().click();
+  const nameIn = fcard.locator(".admin-photo-edit input[type=text]");
+  await nameIn.fill("Crystal Round Box XL"); await nameIn.press("Enter"); await page.waitForTimeout(200);
+  check("Enter saves the new name", (await page.locator(".admin-photo-edit input[type=text]").count()) === 0 && /Crystal Round Box XL/.test(await page.locator(".admin-photo-card").first().innerText()));
+  const fcard2 = page.locator(".admin-photo-card").first();
+  await fcard2.locator("button", { hasText: /^Edit$|Edit name/ }).first().click();
+  await fcard2.locator(".admin-photo-edit input[type=text]").fill("Should Not Save");
+  await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  check("Escape cancels the name edit", (await page.locator(".admin-photo-edit input[type=text]").count()) === 0 && !/Should Not Save/.test(await page.locator("body").innerText()));
+  await fcard2.locator("button", { hasText: /edit price/i }).first().click();
+  const priceIn = page.locator(".admin-photo-price-edit input");
+  await priceIn.fill("12.5"); await priceIn.press("Enter"); await page.waitForTimeout(200);
+  check("Enter saves the price", (await page.locator(".admin-photo-price-edit input").count()) === 0 && /12\.5/.test(await page.locator(".admin-photo-card").first().innerText()));
+  await fcard2.locator("button", { hasText: /edit price/i }).first().click();
+  await page.locator(".admin-photo-price-edit input").fill("99"); await page.keyboard.press("Escape"); await page.waitForTimeout(200);
+  check("Escape cancels the price edit (price stays 12.5)", (await page.locator(".admin-photo-price-edit input").count()) === 0 && /12\.5/.test(await page.locator(".admin-photo-card").first().innerText()) && !/99/.test(await page.locator(".admin-photo-card").first().innerText()));
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
