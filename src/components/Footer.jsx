@@ -1,5 +1,6 @@
 import { PHONE_NUMBER, waLink } from "../data";
 import { useLanguage } from "../i18n";
+import SyncStatus from "./SyncStatus";
 
 export default function Footer({ showSlogan = false }) {
   const phoneDisplay = PHONE_NUMBER.replace(/^91/, "");
@@ -30,6 +31,7 @@ export default function Footer({ showSlogan = false }) {
           </p>
         </div>
       </div>
+      <SyncStatus />
     </footer>
   );
 }
