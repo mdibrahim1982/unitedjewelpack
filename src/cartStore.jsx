@@ -100,6 +100,10 @@ export function CartProvider({ children }) {
     // exactly what was taken, never more.
     debitedPieces = 0
   ) {
+    // A product with no price (or ₹0) can't be ordered.
+    if (unitPrice !== null && !(Number(unitPrice) > 0)) {
+      return { ok: false, code: "no_price" };
+    }
     const safeQty = pcsPerUnit === 1
       ? Math.max(0, Math.round(Number(qty)) || 0)
       : clampQty(qty);
