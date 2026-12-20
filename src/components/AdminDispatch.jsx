@@ -1,5 +1,7 @@
 import { useRef, useState } from "react";
-import { useLanguage } from "../i18n";
+import { useLanguage, translateFolderName } from "../i18n";
+import { usePricing } from "../pricingStore";
+import { whatsappDispatchLink, hasCustomerMobile } from "../cartShare";
 import { useOrders } from "../ordersStore";
 import { usePhotoStore } from "../photoStore";
 import OrderCard, {
@@ -16,7 +18,8 @@ import OrderCard, {
 // products come from free stock only. Cancel releases the reservation
 // without deducting anything.
 export default function AdminDispatch() {
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
+  const { unitPriceOf } = usePricing();
   const { orders, approvedOrders, confirmDispatch, cancelOrder } = useOrders();
   const { publicFolders } = usePhotoStore();
   const { physicalOf, reservedOf, availableOf } = useStockLookup();
@@ -25,6 +28,8 @@ export default function AdminDispatch() {
   const [extras, setExtras] = useState({}); // { orderId: [ added products ] }
   const [search, setSearch] = useState({}); // { orderId: "query" }
   const [message, setMessage] = useState(null);
+  // WhatsApp message for the customer of the order dispatched last: { url, shop, mobile }
+  const [notify, setNotify] = useState(null);
   const inFlight = useRef(false); // synchronous guard against double clicks
 
   const captionOf = (key) => {
@@ -138,6 +143,41 @@ export default function AdminDispatch() {
       .join(" ");
     if (!window.confirm(text)) return;
 
+    // What the customer is told: exactly what is being sent (not what was ordered).
+    const folderOf = (id) => publicFolders.find((f) => f.id === id);
+    const photoOf = (folderId, photoId) =>
+      folderOf(folderId)?.photos.find((p) => String(p.id) === String(photoId));
+    const priceOf = (key, folderId, photoId) => {
+      const item = (order.items || []).find((it) => it.key === key);
+      const own = Number(item?.unitPrice);
+      if (Number.isFinite(own) && own > 0) return own; // the rate quoted when ordered
+      const photo = photoOf(folderId, photoId);
+      return photo ? unitPriceOf(photo) : 0;
+    };
+    const sentRows = [
+      ...order.lines.map((l) => ({ key: l.key, folderId: l.folderId, photoId: l.photoId, caption: l.caption })),
+      ...extrasOf(order).map((x) => ({ key: x.key, folderId: x.folderId, photoId: x.photoId, caption: x.caption })),
+    ].map((row) => ({
+      ...row,
+      pieces: r.dispatched[row.key] || 0,
+      unitPrice: priceOf(row.key, row.folderId, row.photoId),
+      folderName: translateFolderName(lang, row.folderId, folderOf(row.folderId)?.name || row.folderId),
+    }));
+    const notifyCustomer = hasCustomerMobile(order);
+
+    // Browsers (iOS Safari especially) only open a new tab straight from a tap,
+    // and saving may take a network round-trip — so open the WhatsApp tab now
+    // (blank) and fill it in once the dispatch is saved. If saving fails, close it.
+    let popup = null;
+    if (notifyCustomer) {
+      try {
+        popup = window.open("about:blank", "_blank");
+        if (popup) popup.opener = null;
+      } catch {
+        popup = null;
+      }
+    }
+
     inFlight.current = true;
     try {
       const result = await confirmDispatch(
@@ -151,6 +191,16 @@ export default function AdminDispatch() {
         }))
       );
       finish(result);
+      setNotify(null);
+      if (result.ok && notifyCustomer) {
+        const url = whatsappDispatchLink(order, sentRows, t, qtyText);
+        if (popup) popup.location.href = url;
+        else window.open(url, "_blank", "noopener,noreferrer");
+        setNotify({ url, shop: order.shopName, mobile: order.mobile });
+      } else {
+        if (popup) popup.close();
+        if (result.ok) setMessage({ type: "ok", text: t("dispatchNoMobile") });
+      }
       if (result.ok) {
         const drop = (prev) => {
           const next = { ...prev };
@@ -299,6 +349,19 @@ export default function AdminDispatch() {
         >
           {message.text}
         </p>
+      )}
+      {notify && (
+        <div className="dispatch-notify">
+          <a
+            className="btn btn-sm dispatch-wa-btn"
+            href={notify.url}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t("dispatchNotifyBtn")}
+          </a>
+          <small>{t("dispatchNotifyHint", { shop: notify.shop, mobile: notify.mobile })}</small>
+        </div>
       )}
 
       <h3 className="admin-photos-heading">{t("dispatchHeading")}</h3>
