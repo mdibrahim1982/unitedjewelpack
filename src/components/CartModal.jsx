@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { useCart } from "../cartStore";
 import { usePhotoStore } from "../photoStore";
@@ -230,6 +230,26 @@ export default function CartModal({ onClose }) {
     creditStockBack(it);
     removeFromCart(it.key);
   }
+
+  // Keyboard: Escape closes the cart (unless you are typing in a field), and
+  // once the "order placed" message is showing, Enter or Escape dismisses it.
+  const orderPlaced = notice?.type === "success";
+  useEffect(() => {
+    const since = performance.now(); // ignore the key press that caused this render
+    function onKey(e) {
+      if (e.repeat || e.timeStamp < since) return;
+      const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || "");
+      if (e.key === "Escape" && (orderPlaced || !inField)) {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === "Enter" && orderPlaced && e.target?.tagName !== "BUTTON") {
+        e.preventDefault();
+        onClose();
+      }
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [orderPlaced, onClose]);
 
   function handleClearCart() {
     items.forEach(creditStockBack);
