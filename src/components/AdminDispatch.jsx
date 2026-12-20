@@ -187,9 +187,23 @@ export default function AdminDispatch() {
       /* ignore */
     }
     try {
-      await navigator.share({ files: n.shareFiles || [n.file], text: n.caption, title: n.file.name });
+      await navigator.share({ files: [n.file], text: n.caption, title: n.file.name });
     } catch {
       /* cancelled — nothing to do */
+    }
+  }
+
+  // The bill as a picture instead of a PDF (shows inside the chat), with the same caption.
+  async function sharePicture(n) {
+    try {
+      navigator.clipboard?.writeText(n.caption).catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    try {
+      await navigator.share({ files: [n.images[0]], text: n.caption, title: n.images[0].name });
+    } catch {
+      /* cancelled */
     }
   }
 
@@ -271,6 +285,44 @@ export default function AdminDispatch() {
     return buildBillCaption(totals);
   }
 
+  // Builds everything that goes to the customer: the PDF, the bill picture, the
+  // caption and the full message. Started the moment "Confirm dispatch" is tapped,
+  // in parallel with saving, so that the phone's share sheet can open the instant the
+  // save finishes (a phone only allows it for a few seconds after the tap).
+  async function prepareBill(order, r, sentRows) {
+    const totals = dispatchTotals(order, sentRows, r.oldBalance);
+    const ref = orderRefOf(order.id);
+    const inv = invoiceFor(order, totals, ref, new Date());
+    const safeShop = String(order.shopName || "customer").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
+    const baseName = `Invoice-${ref}-${safeShop || "customer"}`;
+    const file = new File([buildInvoicePdf(inv)], `${baseName}.pdf`, { type: "application/pdf" });
+    let blobs = [];
+    try {
+      blobs = await buildInvoiceImages(inv);
+    } catch {
+      blobs = [];
+    }
+    const images = blobs.map((b, n) => new File([b], blobs.length > 1 ? `${baseName}-p${n + 1}.jpg` : `${baseName}.jpg`, { type: "image/jpeg" }));
+    const can = (files) => {
+      try {
+        return !!(navigator.canShare && navigator.share && navigator.canShare({ files }));
+      } catch {
+        return false;
+      }
+    };
+    return {
+      ref,
+      file,
+      images,
+      blobs,
+      totals,
+      text: buildDispatchMessage(order, sentRows, t, qtyText, r.oldBalance),
+      caption: buildBillCaption(totals),
+      canShareFile: can([file]),
+      canSharePicture: images.length > 0 && can([images[0]]),
+    };
+  }
+
   async function handleConfirm(order) {
     if (inFlight.current) return;
     const r = readOrder(order);
@@ -300,6 +352,7 @@ export default function AdminDispatch() {
 
     inFlight.current = true;
     try {
+      const preparing = prepareBill(order, r, sentRows).catch(() => null);
       const result = await confirmDispatch(
         order.id,
         r.dispatched,
@@ -318,41 +371,13 @@ export default function AdminDispatch() {
           delete next[order.id];
           return next;
         });
-        // The bill (PDF) and the message both come from the same figures.
-        const totals = dispatchTotals(order, sentRows, r.oldBalance);
-        const when = new Date();
-        const ref = orderRefOf(order.id);
-        const inv = invoiceFor(order, totals, ref, when);
-        const bytes = buildInvoicePdf(inv);
-        const safeShop = String(order.shopName || "customer").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 30);
-        const baseName = `Invoice-${ref}-${safeShop || "customer"}`;
-        const file = new File([bytes], `${baseName}.pdf`, { type: "application/pdf" });
-        // The bill as pictures too: shown here as a preview, and sent into the chat with the PDF
-        // so the customer sees it without opening a file. (If drawing fails the PDF still goes.)
-        let blobs = [];
-        try {
-          blobs = await buildInvoiceImages(inv);
-        } catch {
-          blobs = [];
+        // The bill (PDF), the picture, the caption and the message all come from the same figures.
+        const bill = await preparing;
+        if (!bill) {
+          setMessage({ type: "error", text: t("billPreviewFailed") });
+          return;
         }
-        const images = blobs.map((b, n) => new File([b], blobs.length > 1 ? `${baseName}-p${n + 1}.jpg` : `${baseName}.jpg`, { type: "image/jpeg" }));
-        const text = buildDispatchMessage(order, sentRows, t, qtyText, r.oldBalance);
-        // A phone can hand the PDF + message to WhatsApp together; WhatsApp links
-        // themselves can only carry text, so elsewhere the PDF is downloaded to attach.
-        // Picture(s) first (the caption sits under the picture), then the PDF.
-        let canShareFile = false;
-        let shareFiles = [file];
-        try {
-          const can = (files) => !!(navigator.canShare && navigator.share && navigator.canShare({ files }));
-          if (images.length && can([...images, file])) {
-            shareFiles = [...images, file];
-            canShareFile = true;
-          } else {
-            canShareFile = can([file]);
-          }
-        } catch {
-          canShareFile = false;
-        }
+        const { file, text, canShareFile, ref } = bill;
         const url = notifyCustomer ? whatsappDispatchLink(order, sentRows, t, qtyText, r.oldBalance) : null;
         if (notifyCustomer) {
           if (popup) popup.location.href = url;
@@ -362,10 +387,12 @@ export default function AdminDispatch() {
         }
         // On a phone the PDF is only saved when the person asks for it (button).
         if (!canShareFile && !onPhone) downloadFile(file);
-        const info = { url, shop: order.shopName, mobile: order.mobile, file, shareFiles, text, canShareFile, caption: buildBillCaption(totals), ref, blobs };
+        const info = { url, shop: order.shopName, mobile: order.mobile, ...bill };
         setNotify(info);
-        // On a phone, open the share sheet straight away: the PDF with the details as its caption.
-        // (If the phone refuses because too much time passed since the tap, the button stays.)
+        // On a phone, open the share sheet straight away: ONE file (the PDF bill) with the
+        // caption as its text, so WhatsApp keeps the caption. (It often drops the text when
+        // several files are shared at once.) If the phone refuses because too much time passed
+        // since the tap, the "Share bill" button in the panel does the same.
         if (onPhone && notifyCustomer && canShareFile) shareBill(info);
       } else if (popup) {
         popup.close();
@@ -547,6 +574,11 @@ export default function AdminDispatch() {
           {notify.canShareFile && (
             <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>
               {t("dispatchShareBill")}
+            </button>
+          )}
+          {notify.canSharePicture && (
+            <button type="button" className="btn btn-sm btn-ghost" data-testid="share-picture" onClick={() => sharePicture(notify)}>
+              {t("dispatchSharePicture")}
             </button>
           )}
           {notify.url && (

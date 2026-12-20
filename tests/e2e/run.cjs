@@ -425,7 +425,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   await page.locator(".dispatch-notify button", { hasText: "Share bill" }).click(); await page.waitForTimeout(200);
   const shared = await page.evaluate(() => window.__shared);
-  check("Share sends the bill picture, then the PDF, with a caption that starts at Old Balance and runs to the end", shared && shared.n.length === 2 && /Invoice-WD4-Mobile-Shop\.jpg:image\/jpeg:\d{5,}/.test(shared.n[0]) && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[1]) && /^பழைய பில் தொகை:  ₹0\nமொத்த தொகை : ₹1200\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\nGpay ல்  செலுத்த  கீழேயுள்ள லிங்க்கை கிளிக் செய்யவும்: 👇\n\nupi:\/\/pay\?pa=md\.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=1200\.00&cu=INR&tn=UnitedJewelPackBill$/.test(shared.text), JSON.stringify(shared));
+  check("Share sends the PDF alone (so WhatsApp keeps the caption), with a caption that starts at Old Balance and runs to the end", shared && shared.n.length === 1 && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /^பழைய பில் தொகை:  ₹0\nமொத்த தொகை : ₹1200\n\nGpay\n-----\nபெயர்: MOHAMED IBRAHIM\nநம்பர்:  9444492852\n\nGpay ல்  செலுத்த  கீழேயுள்ள லிங்க்கை கிளிக் செய்யவும்: 👇\n\nupi:\/\/pay\?pa=md\.ibrahim1982%40oksbi&pn=MOHAMED%20IBRAHIM&am=1200\.00&cu=INR&tn=UnitedJewelPackBill$/.test(shared.text), JSON.stringify(shared));
 
   // ---- 22. footer status (local build) ----
   await go("");
@@ -519,9 +519,13 @@ const check = (name, ok, extra = "") => {
   await mp.waitForTimeout(700);
   check("phone: no pop-up or dialog after Confirm dispatch", (await mp.locator(".confirm-overlay").count()) === 0);
   const sh = await mp.evaluate(() => window.__shared);
-  check("phone: after Confirm the share sheet opens by itself with the bill picture and the PDF", sh && /^Invoice-WM1-Mobile-Shop\.jpg:image\/jpeg$/.test(sh.n[0]) && /^Invoice-WM1-Mobile-Shop\.pdf:application\/pdf$/.test(sh.n[1]), JSON.stringify(sh));
+  check("phone: after Confirm the share sheet opens by itself with ONE file, the PDF bill", sh && sh.n.length === 1 && /^Invoice-WM1-Mobile-Shop\.pdf:application\/pdf$/.test(sh.n[0]), JSON.stringify(sh));
   check("phone: the caption starts at Old Balance and runs to the Gpay details", sh && /^பழைய பில் தொகை:/.test(sh.text) && /மொத்த தொகை/.test(sh.text) && /Gpay/.test(sh.text) && !/Total: 1 item/.test(sh.text), sh && sh.text);
   check("phone: the result bar stays available (Share again / Download)", (await mp.locator(".dispatch-notify button", { hasText: "Share bill" }).count()) === 1);
+  await mp.evaluate(() => { window.__shared = null; });
+  await mp.locator('[data-testid="share-picture"]').click(); await mp.waitForTimeout(300);
+  const shp = await mp.evaluate(() => window.__shared);
+  check("phone: 'Send picture' sends the bill picture alone with the same caption", shp && shp.n.length === 1 && /^Invoice-WM1-Mobile-Shop\.jpg:image\/jpeg$/.test(shp.n[0]) && /^பழைய பில் தொகை:/.test(shp.text) && /Gpay/.test(shp.text), JSON.stringify(shp));
   await mctx.close();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
