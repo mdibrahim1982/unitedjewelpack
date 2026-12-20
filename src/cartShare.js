@@ -1,4 +1,4 @@
-import { waLink } from "./data";
+import { waLink, waLinkTo, GPAY_NAME, GPAY_NUMBER } from "./data";
 import { roundTotal } from "./money";
 import { PCS_PER_UNIT } from "./pricingStore";
 
@@ -98,4 +98,64 @@ export function whatsappCartOrderLink(
   return waLink(
     buildCartOrderMessage(items, extraAmount, shopDetails, orderRef, tr, folderNameOf)
   );
+}
+
+// ===================== dispatch → WhatsApp to the customer =====================
+// Sent when the admin confirms a dispatch. `sent` is [{ key, caption,
+// folderName, pieces, unitPrice }] — only what was ACTUALLY dispatched (so a
+// product that was reduced, removed or added shows the real quantity). The
+// total follows the same rule as the cart: rate × pieces, plus any extra
+// charge on the order, rounded to the nearest rupee with the round-off shown.
+// The GPay block is fixed text (not translated) so the details stay exact.
+export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) => `${p} pc`) {
+  const rows = sent.filter((s) => s.pieces > 0);
+  const unitOf = (s) => (Number(s.unitPrice) > 0 ? Number(s.unitPrice) : 0);
+  const itemsTotal = rows.reduce((sum, s) => sum + s.pieces * unitOf(s), 0);
+  const extra = Number(order.extraAmount) > 0 ? Number(order.extraAmount) : 0;
+  const { amount, rounded: totalValue, roundOff } = roundTotal(itemsTotal + extra);
+  const totalPieces = rows.reduce((sum, s) => sum + s.pieces, 0);
+  const shop = (order.shopName || "").trim();
+
+  const itemLine = (s, i) =>
+    `${i + 1}. ${s.caption || tr("wa_untitled")} — ${s.folderName} — ${qtyText(s.pieces)}` +
+    (unitOf(s) === 0
+      ? ` — ${tr("wa_priceOnRequest")}`
+      : ` — ₹${unitOf(s)}/pc — ₹${s.pieces * unitOf(s)}`);
+
+  return [
+    tr("wd_greeting", { shop }),
+    tr("wd_dispatched", { ref: orderRefOf(order.id) }),
+    "",
+    ...rows.map(itemLine),
+    ...(extra > 0 ? ["", tr("wa_extraCharge", { value: extra })] : []),
+    ...(roundOff !== 0
+      ? [
+          "",
+          tr("wa_amount", { value: amount }),
+          tr("wa_roundOff", { sign: roundOff > 0 ? "+" : "-", value: Math.abs(roundOff) }),
+        ]
+      : []),
+    "",
+    tr(rows.length === 1 ? "wa_total_one" : "wa_total_other", {
+      count: rows.length,
+      pcs: totalPieces,
+      total: totalValue,
+    }),
+    "",
+    "Gpay",
+    "----",
+    `Name: ${GPAY_NAME}`,
+    `Gpay Number: ${GPAY_NUMBER}`,
+    "",
+    tr("wd_closing"),
+  ].join("\n");
+}
+
+export function whatsappDispatchLink(order, sent, tr, qtyText) {
+  return waLinkTo(order.mobile, buildDispatchMessage(order, sent, tr, qtyText));
+}
+
+// A usable customer number: 10 digits starting 6–9 (same rule as the order form).
+export function hasCustomerMobile(order) {
+  return /^[6-9]\d{9}$/.test(String(order?.mobile || "").replace(/\D/g, "").slice(-10));
 }

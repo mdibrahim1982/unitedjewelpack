@@ -1097,7 +1097,7 @@ header.site.banner::after{ display:none; }
   text-align:left; color:#fff; cursor:pointer;
 }
 .banner-logo{
-  width:68px; height:68px; flex:none; display:block; border-radius:50%;
+  width:80px; height:80px; flex:none; display:block; border-radius:50%;
   background:#fff;
   box-shadow:0 0 0 3px rgba(255,255,255,.85), 0 8px 18px rgba(0,0,0,.28);
 }
@@ -1146,7 +1146,7 @@ header.site.banner::after{ display:none; }
   header.site.banner{ position:relative; }
   .banner-inner{ padding:14px 16px; }
   .banner-title{ font-size:21px; }
-  .banner-logo{ width:54px; height:54px; }
+  .banner-logo{ width:62px; height:62px; }
   .banner-actions{ width:100%; justify-content:flex-start; }
   .banner-who{ padding:7px 16px; }
 }
@@ -1359,3 +1359,12 @@ header.site.banner::after{ display:none; }
 .dispatch-add-name{ font-size:13.5px; color:var(--ink); }
 .dispatch-add-result small{ font-size:12px; color:var(--ink-soft); }
 .dispatch-nothing{ align-self:center; }
+
+/* Dispatch: "send details to the customer on WhatsApp" */
+.dispatch-notify{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin:0 0 14px; }
+.dispatch-notify small{ color:var(--ink-soft); }
+.dispatch-wa-btn{
+  background:#25D366; color:#fff; border:0; font-weight:600; text-decoration:none;
+  box-shadow:0 6px 14px rgba(37,211,102,.30);
+}
+.dispatch-wa-btn:hover{ background:#1EBE5A; }

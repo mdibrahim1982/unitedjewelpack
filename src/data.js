@@ -5,6 +5,17 @@ export const PHONE_NUMBER = "919444492852";
 export const waLink = (msg) =>
   `https://wa.me/${PHONE_NUMBER}?text=${encodeURIComponent(msg)}`;
 
+// WhatsApp link to a CUSTOMER's number (10-digit Indian mobile → +91).
+export const waLinkTo = (mobile, msg) => {
+  const digits = String(mobile || "").replace(/\D/g, "");
+  const full = digits.length === 10 ? `91${digits}` : digits;
+  return `https://wa.me/${full}?text=${encodeURIComponent(msg)}`;
+};
+
+// Payment details appended to the "your order is dispatched" WhatsApp message.
+export const GPAY_NAME = "MOHAMED IBRAHIM";
+export const GPAY_NUMBER = "9444492852";
+
 export const GENERIC_MSG =
   "Hi! I'd like to know more about your ring box collection and wholesale pricing.";
 
