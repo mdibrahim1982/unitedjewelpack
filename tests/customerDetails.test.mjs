@@ -1,6 +1,6 @@
 // Run with:  npm test
 import assert from "node:assert/strict";
-import { normaliseMobile, validateDetails } from "../src/customerDetails.js";
+import { normaliseMobile, validateDetails, limitMobile } from "../src/customerDetails.js";
 
 let passed = 0;
 const test = (name, fn) => {
@@ -46,6 +46,17 @@ test("mobile must be a real Indian mobile (10 digits, starts 6-9)", () => {
 test("one bad field doesn't hide the others", () => {
   const r = validateDetails({ shopName: "Shop", location: "", mobile: "12345" });
   assert.deepEqual(r.errors, { location: "required", mobile: "mobile_invalid" });
+});
+
+test("limitMobile keeps digits only and never more than 10", () => {
+  assert.equal(limitMobile("98765abc43210999"), "9876543210");
+  assert.equal(limitMobile("9876543210123"), "9876543210");
+  assert.equal(limitMobile("98 76-54"), "987654");
+  assert.equal(limitMobile(""), "");
+});
+test("limitMobile still understands a pasted +91 / 0 number", () => {
+  assert.equal(limitMobile("+91 98765 43210"), "9876543210");
+  assert.equal(limitMobile("098765-43210"), "9876543210");
 });
 
 console.log(`\n${passed} passed${process.exitCode ? " — SOME FAILED" : ""}\n`);
