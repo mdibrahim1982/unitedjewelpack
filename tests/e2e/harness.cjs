@@ -30,7 +30,7 @@ async function startApp({ backend = "local" } = {}) {
     // Vite supplies import.meta.env in a real build; here it is set directly.
     define: {
       "process.env.NODE_ENV": '"development"',
-      "import.meta.env": backend === "memory" ? '{"VITE_BACKEND":"memory"}' : "{}",
+      "import.meta.env": backend === "memory" ? '{"VITE_BACKEND":"memory","VITE_BUILD_ID":"test.1"}' : "{}",
     },
     // the real Firebase SDK is never loaded in these tests
     external: ["firebase/app", "firebase/auth", "firebase/firestore"],

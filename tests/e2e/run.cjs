@@ -410,6 +410,11 @@ const check = (name, ok, extra = "") => {
   const shared = await page.evaluate(() => window.__shared);
   check("Share sends the PDF and the message together", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /Old Balance: ₹0\nTotal Balance: ₹1200/.test(shared.text), JSON.stringify(shared));
 
+  // ---- 22. footer status (local build) ----
+  await go("");
+  const syncLocal = (await page.locator("[data-testid=sync-status]").innerText()).replace(/\s+/g, " ");
+  check("footer tells everyone this build keeps data on this device only", /Not connected — data on this device only/.test(syncLocal) && (await page.locator(".update-banner").count()) === 0, syncLocal);
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);

@@ -191,6 +191,28 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await seed(); await asCustomer(); await go("admin");
   check("a signed-in customer blocks the admin sign-in form", (await page.locator(".session-blocked-card").count()) === 1);
 
+  // ---- footer live status (Firebase path) ----
+  await go("");
+  const syncLive = (await page.locator("[data-testid=sync-status]").innerText()).replace(/\s+/g, " ");
+  check("footer shows the live connection status", /Live — /.test(syncLive), syncLive);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page.waitForTimeout(100);
+  check("footer warns when the device goes offline", /Offline/.test(await page.locator("[data-testid=sync-status]").innerText()));
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForTimeout(100);
+  check("footer recovers when the device is back online", /Live — /.test(await page.locator("[data-testid=sync-status]").innerText()));
+
+  // ---- "new version available" banner ----
+  await page.route("**/version.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "test.1" }) }));
+  await go("");
+  check("no update banner while the site is the latest build", (await page.locator(".update-banner").count()) === 0);
+  await page.unroute("**/version.json*");
+  await page.route("**/version.json*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ id: "test.2" }) }));
+  await go("");
+  await page.waitForTimeout(300);
+  check("an older open copy is told a new version is available", /new version of the site is available/.test(await page.locator(".update-banner").innerText()));
+  await page.unroute("**/version.json*");
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
