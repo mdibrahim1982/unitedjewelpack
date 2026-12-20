@@ -381,6 +381,35 @@ const check = (name, ok, extra = "") => {
   await addToCart(3, 1);
   check("the priced product goes into the cart; the others never do", (await page.locator(".cart-float").innerText()).includes("1") && (await page.evaluate(() => (localStorage.getItem("ujp_cart") || "").includes("ring-boxes:1"))) === false);
 
+  console.log("\n21. Bill (PDF) + Old Balance / Total Balance on dispatch");
+  const { execFileSync } = require("child_process");
+  await reset({ "1": 1000, "2": 400 }, { ujp_orders: [seedApproved("wd3", "Priya Jewels", [[1, 300, "Crystal Round Box"], [2, 150, "Magenta Diamond Box"]])] });
+  await role("admin"); await go("admin"); await adminTab("Dispatch");
+  const bal = page.locator(".dispatch-balance-input").first();
+  await bal.fill("-5");
+  check("a negative old balance is refused and blocks Confirm", (await page.locator(".dispatch-line-error", { hasText: "whole number" }).count()) === 1 && (await page.locator("button", { hasText: "Confirm dispatch" }).first().isDisabled()));
+  await bal.fill("500"); await bal.press("Enter");
+  check("Enter inside the balance box doesn't dispatch", (await physical("ring-boxes", 1)) === 1000);
+  const [dl] = await Promise.all([page.waitForEvent("download"), page.locator("button", { hasText: "Confirm dispatch" }).first().click()]);
+  await page.waitForTimeout(300);
+  const dlPath = await dl.path();
+  const pdfBytes = fs.readFileSync(dlPath);
+  check("a PDF bill is produced (named Invoice-<ref>-<shop>.pdf)", pdfBytes.slice(0, 5).toString() === "%PDF-" && /^Invoice-WD3-Priya-Jewels\.pdf$/.test(dl.suggestedFilename()), dl.suggestedFilename());
+  const pdfText = execFileSync("pdftotext", ["-layout", dlPath, "-"]).toString();
+  check("bill shows shop, items, total 3,600, Old Balance 500 and Total Balance 4,100", /Priya Jewels/.test(pdfText) && /Crystal Round Box/.test(pdfText) && /3,600/.test(pdfText) && /Old Balance: 500/.test(pdfText) && /Total Balance: 4,100/.test(pdfText) && /Unpaid/.test(pdfText), pdfText.slice(0, 400));
+  const wl3 = await waLinks();
+  const wmsg3 = decodeURIComponent(wl3[wl3.length - 1].split("text=")[1]);
+  check("WhatsApp message has Old Balance and Total Balance directly above the Gpay block", /Total: 2 items, 450 pc — ₹3600\n\nOld Balance: ₹500\nTotal Balance: ₹4100\n\nGpay\n----\nName: MOHAMED IBRAHIM/.test(wmsg3), wmsg3);
+  check("a 'Download bill PDF' button is offered", (await page.locator(".dispatch-notify button", { hasText: "Download bill PDF" }).count()) === 1);
+  // phone path: the browser can share files → the Share button hands PDF + message to WhatsApp together
+  await reset({ "1": 1000 }, { ujp_orders: [seedApproved("wd4", "Mobile Shop", [[1, 150, "Crystal Round Box"]])] });
+  await page.addInitScript(() => { window.__shared = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = { n: d.files.map((f) => f.name + ":" + f.type + ":" + f.size), text: d.text }; }; });
+  await page.reload(); await page.waitForTimeout(300); await go("admin"); await adminTab("Dispatch");
+  await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
+  await page.locator(".dispatch-notify button", { hasText: "Share bill" }).click(); await page.waitForTimeout(200);
+  const shared = await page.evaluate(() => window.__shared);
+  check("Share sends the PDF and the message together", shared && /Invoice-WD4-Mobile-Shop\.pdf:application\/pdf:\d{3,}/.test(shared.n[0]) && /Old Balance: ₹0\nTotal Balance: ₹1200/.test(shared.text), JSON.stringify(shared));
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
