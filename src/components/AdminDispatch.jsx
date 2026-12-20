@@ -151,8 +151,8 @@ export default function AdminDispatch() {
     setTimeout(() => URL.revokeObjectURL(href), 10000);
   }
 
-  const [captionCopied, setCaptionCopied] = useState(false);
-  async function copyCaption(text) {
+  const [captionCopied, setCaptionCopied] = useState(null);
+  async function copyCaption(text, key = "panel") {
     let ok = false;
     try {
       await navigator.clipboard.writeText(text);
@@ -172,8 +172,8 @@ export default function AdminDispatch() {
       }
     }
     if (ok) {
-      setCaptionCopied(true);
-      setTimeout(() => setCaptionCopied(false), 2000);
+      setCaptionCopied(key);
+      setTimeout(() => setCaptionCopied(null), 2000);
     }
   }
 
@@ -192,15 +192,8 @@ export default function AdminDispatch() {
     }
   }
 
-  async function handleConfirm(order) {
-    if (inFlight.current) return;
-    const r = readOrder(order);
-    if (Object.keys(r.errors).length || r.total === 0) return;
-    // No "are you sure" pop-up: the tap on "Confirm dispatch" is the confirmation
-    // (a second box only slowed it down, and on phones made WhatsApp's share
-    // sheet harder to open). inFlight already blocks double taps.
-
-    // What the customer is told: exactly what is being sent (not what was ordered).
+  // What the customer is told: exactly what is being sent (not what was ordered).
+  function buildSentRows(order, r) {
     const folderOf = (id) => publicFolders.find((f) => f.id === id);
     const photoOf = (folderId, photoId) =>
       folderOf(folderId)?.photos.find((p) => String(p.id) === String(photoId));
@@ -220,6 +213,25 @@ export default function AdminDispatch() {
       unitPrice: priceOf(row.key, row.folderId, row.photoId),
       folderName: translateFolderName(lang, row.folderId, folderOf(row.folderId)?.name || row.folderId),
     }));
+    return sentRows;
+  }
+
+  // "Bill Caption" next to Confirm dispatch: copies the caption for the figures typed so far.
+  function captionFor(order) {
+    const r = readOrder(order);
+    const totals = dispatchTotals(order, buildSentRows(order, r), r.oldBalance);
+    return buildBillCaption(totals);
+  }
+
+  async function handleConfirm(order) {
+    if (inFlight.current) return;
+    const r = readOrder(order);
+    if (Object.keys(r.errors).length || r.total === 0) return;
+    // No "are you sure" pop-up: the tap on "Confirm dispatch" is the confirmation
+    // (a second box only slowed it down, and on phones made WhatsApp's share
+    // sheet harder to open). inFlight already blocks double taps.
+
+    const sentRows = buildSentRows(order, r);
     const notifyCustomer = hasCustomerMobile(order);
 
     // Browsers (iOS Safari especially) only open a new tab straight from a tap,
@@ -459,7 +471,7 @@ export default function AdminDispatch() {
             ✕
           </button>
           <button type="button" className="btn btn-sm btn-ghost dispatch-caption-btn" onClick={() => copyCaption(notify.caption)}>
-            {captionCopied ? t("billCaptionCopied") : t("billCaptionBtn")}
+            {captionCopied === "panel" ? t("billCaptionCopied") : t("billCaptionBtn")}
           </button>
           {notify.canShareFile && (
             <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>
@@ -659,6 +671,14 @@ export default function AdminDispatch() {
                   onClick={() => handleConfirm(order)}
                 >
                   {t("confirmDispatchBtn")}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm dispatch-caption-btn"
+                  disabled={hasError}
+                  onClick={() => copyCaption(captionFor(order), order.id)}
+                >
+                  {captionCopied === order.id ? t("billCaptionCopied") : t("billCaptionBtn")}
                 </button>
                 <button
                   type="button"
