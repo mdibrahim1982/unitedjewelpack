@@ -241,6 +241,8 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
   function handleAddToCart(photo) {
     const qty = getQty(photo.id);
     if (qty <= 0) return;
+    // No price set (or ₹0) → the product can't be ordered yet.
+    if (!(unitPriceOf(photo) > 0)) return;
 
     const stockPc = stockPcOf(photo);
     const multiplier = pcsPerUnitFor(stockPc);
@@ -351,7 +353,8 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
       <div className="photo-grid">
         {visiblePhotos.map((photo) => {
           const inCart = isInCart(photo);
-          const atLimit = isAtStockLimit(photo);
+          const noPrice = !(unitPriceOf(photo) > 0);
+          const atLimit = isAtStockLimit(photo) || noPrice;
           const isHighlighted =
             (highlightPhotoId !== null &&
               highlightPhotoId !== undefined &&
@@ -373,7 +376,9 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
             <img src={photo.img} alt={photo.caption} loading="lazy" />
             <figcaption>{photo.caption}</figcaption>
             <div className="price-label">
-              {t("rateLabel")}: {formatMoney(unitPriceOf(photo))} / pc
+              {noPrice
+                ? `${t("rateLabel")}: ${t("priceNotSet")}`
+                : `${t("rateLabel")}: ${formatMoney(unitPriceOf(photo))} / pc`}
             </div>
             <div className="stock-label">
               {t("inStockLabel")}: {availablePcOf(photo)} PCS
@@ -447,8 +452,11 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
                 }
                 disabled={atLimit || getQty(photo.id) <= 0}
                 onClick={() => handleAddToCart(photo)}
+                title={noPrice ? t("priceNotSetBtn") : undefined}
               >
-                {atLimit
+                {noPrice
+                  ? t("priceNotSetBtn")
+                  : atLimit
                   ? t("inCartBtn")
                   : addedFlash[photo.id]
                   ? t("addedToCart")

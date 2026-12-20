@@ -124,6 +124,11 @@ export default function CartModal({ onClose }) {
   // same details are sent to the admin on WhatsApp so they know it's waiting.
   async function handlePlaceOrder() {
     if (placingRef.current) return; // already sending this order
+    // Safety net for lines added before prices were required: no price, no order.
+    if (items.some((it) => !(Number(it.unitPrice) > 0))) {
+      setNotice({ type: "error", text: t("cartNoPriceError") });
+      return;
+    }
     const checked = isStaff
       ? validateDetails(fields)
       : customer
