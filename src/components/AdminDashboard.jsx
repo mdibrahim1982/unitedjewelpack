@@ -328,6 +328,14 @@ export default function AdminDashboard({ onGoToSite }) {
             placeholder={t("unitPricePlaceholder")}
             value={draftPrice}
             onChange={(e) => setDraftPrice(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                savePrice(photo.id);
+              } else if (e.key === "Escape") {
+                cancelEditPrice();
+              }
+            }}
             autoFocus
           />
           <div className="admin-photo-actions">
@@ -852,6 +860,14 @@ export default function AdminDashboard({ onGoToSite }) {
                           type="text"
                           value={draftCaption}
                           onChange={(e) => setDraftCaption(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter") {
+                              e.preventDefault();
+                              saveEdit(photo.id);
+                            } else if (e.key === "Escape") {
+                              cancelEdit();
+                            }
+                          }}
                           autoFocus
                         />
                         <div className="admin-photo-actions">
