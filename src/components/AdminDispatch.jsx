@@ -319,7 +319,7 @@ export default function AdminDispatch() {
       text: buildDispatchMessage(order, sentRows, t, qtyText, r.oldBalance),
       caption: buildBillCaption(totals),
       canShareFile: can([file]),
-      canSharePicture: images.length > 0 && can([images[0]]),
+      canSharePicture: images.length === 1 && can([images[0]]), // a longer bill goes as the PDF, so no page is left out
     };
   }
 
@@ -389,11 +389,15 @@ export default function AdminDispatch() {
         if (!canShareFile && !onPhone) downloadFile(file);
         const info = { url, shop: order.shopName, mobile: order.mobile, ...bill };
         setNotify(info);
-        // On a phone, open the share sheet straight away: ONE file (the PDF bill) with the
-        // caption as its text, so WhatsApp keeps the caption. (It often drops the text when
-        // several files are shared at once.) If the phone refuses because too much time passed
-        // since the tap, the "Share bill" button in the panel does the same.
-        if (onPhone && notifyCustomer && canShareFile) shareBill(info);
+        // On a phone, open the share sheet straight away with ONE file and the caption as its
+        // text: the bill PICTURE (WhatsApp shows it as a photo preview and tends to keep the
+        // caption; it often drops the text for a PDF or when several files are shared at once).
+        // If the picture can't be drawn, the PDF is shared instead. If the phone refuses because
+        // too much time passed since the tap, the buttons in the panel do the same.
+        if (onPhone && notifyCustomer) {
+          if (bill.canSharePicture) sharePicture(info);
+          else if (canShareFile) shareBill(info);
+        }
       } else if (popup) {
         popup.close();
       }
@@ -571,14 +575,14 @@ export default function AdminDispatch() {
           <button type="button" className="btn btn-sm btn-ghost dispatch-caption-btn" onClick={() => copyCaption(notify.caption)}>
             {captionCopied === "panel" ? t("billCaptionCopied") : t("billCaptionBtn")}
           </button>
-          {notify.canShareFile && (
-            <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>
-              {t("dispatchShareBill")}
+          {notify.canSharePicture && (
+            <button type="button" className="btn btn-sm dispatch-wa-btn" data-testid="share-picture" onClick={() => sharePicture(notify)}>
+              {t("dispatchSharePicture")}
             </button>
           )}
-          {notify.canSharePicture && (
-            <button type="button" className="btn btn-sm btn-ghost" data-testid="share-picture" onClick={() => sharePicture(notify)}>
-              {t("dispatchSharePicture")}
+          {notify.canShareFile && (
+            <button type="button" className={"btn btn-sm " + (notify.canSharePicture ? "btn-ghost" : "dispatch-wa-btn")} data-testid="share-pdf" onClick={() => shareBill(notify)}>
+              {t("dispatchShareBill")}
             </button>
           )}
           {notify.url && (
