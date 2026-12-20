@@ -1,6 +1,8 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { validateDetails } from "./customerDetails";
 import { SESSION_KEYS, currentBlocker } from "./activeSession";
+import { USE_REMOTE } from "./backend";
+import { markFreshLogin } from "./firebase/sessionLock";
 
 // ===================== customer identity =====================
 // A customer is "logged in" simply by having given Shop Name, Location and
@@ -96,12 +98,16 @@ export function CustomerProvider({ children }) {
   }, []);
 
   // `details` must already be validated by the caller (validateDetails).
-  function login(details) {
+  async function login(details) {
     // Someone else (admin / sales rep) is still signed in → refuse.
     const blocker = currentBlocker("customer");
     if (blocker) return { ok: false, errors: {}, blocked: blocker };
     const checked = validateDetails(details);
     if (!checked.ok) return checked;
+    // One device per customer (identified by mobile number): the newest sign-in
+    // wins — SessionLockGuard takes the number over for this device and signs
+    // any other device out.
+    if (USE_REMOTE) markFreshLogin("customer");
     writeSaved(checked.values);
     try {
       localStorage.setItem(LAST_KEY, JSON.stringify(checked.values));

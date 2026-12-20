@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { SESSION_KEYS, currentBlocker } from "./activeSession";
 import { USE_REMOTE } from "./backend";
 import { subscribeSession, loginStaff, logoutStaff } from "./firebase/session";
+import { markFreshLogin, clearFreshLogin } from "./firebase/sessionLock";
 
 // ===================== sales rep sign-in =====================
 // Same two modes as auth.jsx. In Firebase mode the rep signs in with
@@ -58,9 +59,15 @@ export function SalesRepAuthProvider({ children }) {
     if (currentBlocker("salesRep")) return "blocked";
 
     if (USE_REMOTE) {
+      // newest sign-in wins (see auth.jsx / SessionLockGuard)
+      markFreshLogin("salesRep");
       const r = await loginStaff(email, password);
-      if (!r.ok) return r.code;
+      if (!r.ok) {
+        clearFreshLogin();
+        return r.code;
+      }
       if (r.role !== "salesRep") {
+        clearFreshLogin();
         await logoutStaff();
         return "wrong_role";
       }

@@ -255,6 +255,7 @@ const STRINGS = {
     orderAddedLabel: "added to this dispatch",
     // sign-in outcomes (Firebase)
     signingIn: "Signing in…",
+    loginError_session_active: "You were signed out because this account was signed in on another device. Sign in again to use it here (that will sign the other device out).",
     loginError_bad_credentials: "Incorrect email or password.",
     loginError_not_authorised:
       "This account isn't set up for this app. Ask the admin to add it.",
@@ -424,6 +425,7 @@ const STRINGS = {
       "Restore {n} selected photos back to their original folders?",
   },
   ta: {
+    loginError_session_active: "இந்த கணக்கு வேறொரு சாதனத்தில் உள்நுழைந்ததால் நீங்கள் வெளியேற்றப்பட்டீர்கள். இங்கு பயன்படுத்த மீண்டும் உள்நுழையவும் (அது மற்ற சாதனத்தை வெளியேற்றும்).",
     billCaptionBtn: "Bill Caption",
     billCaptionCopied: "✓ நகலெடுக்கப்பட்டது",
     handoverTitle: "உங்கள் மற்ற டேபில் திறக்கப்பட்டது",

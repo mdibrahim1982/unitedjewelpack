@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState } from "react";
 import { SESSION_KEYS, currentBlocker } from "./activeSession";
 import { USE_REMOTE } from "./backend";
 import { subscribeSession, loginStaff, logoutStaff } from "./firebase/session";
+import { markFreshLogin, clearFreshLogin } from "./firebase/sessionLock";
 
 // ===================== admin sign-in =====================
 // Two modes, chosen at build time (src/backend.js):
@@ -57,14 +58,22 @@ export function AuthProvider({ children }) {
   //   "not_authorised"  valid Firebase account but not an admin
   //   "wrong_role"      a sales rep used the admin form
   //   "blocked"         someone else is still signed in on this device
+  //   "session_active"  this admin is already signed in on ANOTHER device
   //   "too_many" | "network" | "disabled" | "unavailable"  Firebase problems
   async function login(email, password) {
     if (currentBlocker("admin")) return "blocked";
 
     if (USE_REMOTE) {
+      // newest sign-in wins: SessionLockGuard takes the account over for this
+      // device (and signs any other device out) once it sees this sign-in.
+      markFreshLogin("admin");
       const r = await loginStaff(email, password);
-      if (!r.ok) return r.code;
+      if (!r.ok) {
+        clearFreshLogin();
+        return r.code;
+      }
       if (r.role !== "admin") {
+        clearFreshLogin();
         await logoutStaff();
         return "wrong_role";
       }
