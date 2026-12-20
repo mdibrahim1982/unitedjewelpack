@@ -281,6 +281,12 @@ const STRINGS = {
     fbErr_permission: "Firebase refused that change. Make sure you are signed in as an admin.",
     fbErr_write: "The change couldn't be saved to Firebase. Check your connection and try again.",
     fbDismiss: "Dismiss",
+    catUnpublished:
+      "This browser has catalogue changes that other devices can't see yet: {hidden} photo(s) removed from folders, {backedUp} in Backup, {renamed} renamed. Publish them so customers and sales reps see the same catalogue.",
+    catPublishBtn: "Publish catalogue to all devices",
+    catPublishConfirm:
+      "Share this browser's catalogue changes (removed / backed-up / renamed photos) with every device? Nothing is deleted, and changes already online are kept.",
+    catPublished: "Done — every device now shows the same catalogue.",
     syncLive: "Live — connected",
     syncLiveAt: "Live — last change received {time}",
     syncConnecting: "Connecting…",
@@ -406,6 +412,12 @@ const STRINGS = {
       "Restore {n} selected photos back to their original folders?",
   },
   ta: {
+    catUnpublished:
+      "இந்த பிரவுசரில் உள்ள பட்டியல் மாற்றங்கள் மற்ற சாதனங்களுக்குத் தெரியாது: {hidden} படம் நீக்கப்பட்டது, {backedUp} பேக்கப்பில், {renamed} பெயர் மாற்றம். வாடிக்கையாளர்களும் விற்பனை பிரதிநிதிகளும் அதே பட்டியலைக் காண வெளியிடுங்கள்.",
+    catPublishBtn: "எல்லா சாதனங்களுக்கும் பட்டியலை வெளியிடு",
+    catPublishConfirm:
+      "இந்த பிரவுசரின் பட்டியல் மாற்றங்களை (நீக்கிய / பேக்கப் / பெயர் மாற்றிய படங்கள்) எல்லா சாதனங்களுடனும் பகிரவா? எதுவும் அழிக்கப்படாது.",
+    catPublished: "முடிந்தது — எல்லா சாதனங்களும் இப்போது ஒரே பட்டியலைக் காட்டும்.",
     syncLive: "நேரலை — இணைக்கப்பட்டது",
     syncLiveAt: "நேரலை — கடைசி மாற்றம் {time}",
     syncConnecting: "இணைக்கிறது…",

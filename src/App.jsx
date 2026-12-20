@@ -20,6 +20,7 @@ import { PhotoStoreProvider, usePhotoStore } from "./photoStore";
 import { CartProvider } from "./cartStore";
 import { OrdersProvider } from "./ordersStore";
 import { RemoteInventoryProvider } from "./firebase/RemoteInventory";
+import { RemoteCatalogProvider } from "./firebase/RemoteCatalog";
 import { CustomerProvider, useCustomer } from "./customerStore";
 import { PricingProvider } from "./pricingStore";
 
@@ -155,6 +156,7 @@ export default function App() {
         <SalesRepAuthProvider>
          <CustomerProvider>
           <RemoteInventoryProvider>
+          <RemoteCatalogProvider>
           <PhotoStoreProvider>
             <OrdersProvider>
               <CartProvider>
@@ -164,6 +166,7 @@ export default function App() {
               </CartProvider>
             </OrdersProvider>
           </PhotoStoreProvider>
+          </RemoteCatalogProvider>
           </RemoteInventoryProvider>
          </CustomerProvider>
         </SalesRepAuthProvider>

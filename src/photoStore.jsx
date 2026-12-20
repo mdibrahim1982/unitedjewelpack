@@ -4,6 +4,9 @@ import { USE_REMOTE } from "./backend";
 import { getBackend } from "./firebase/backendFactory";
 import { useRemoteInventory } from "./firebase/RemoteInventory";
 import { setPhysical, setPrice, seedIfMissing } from "./firebase/ordersRemote";
+import { useRemoteCatalog } from "./firebase/RemoteCatalog";
+import { useAuth } from "./auth";
+import { updateCatalog, mergeCatalog, effectivePatch, localCatalogSummary } from "./catalogSync";
 
 // Local copy (not imported from pricingStore, which depends on this file).
 function parseStock(value) {
@@ -118,8 +121,16 @@ function applyPatch(folder, rawPatch) {
 
 const PhotoStoreContext = createContext(null);
 
+const PUBLISHED_FLAG = "ujp_catalog_published_v1";
+const readPublished = () => {
+  try { return localStorage.getItem(PUBLISHED_FLAG) === "1"; } catch { return false; }
+};
+
 export function PhotoStoreProvider({ children }) {
   const [patches, setPatches] = useState(loadPatches);
+  const { isAdmin } = useAuth();
+  const { docs: catalogDocs, known: catalogKnown, error: catalogError } = useRemoteCatalog();
+  const [published, setPublished] = useState(readPublished);
 
   useEffect(() => {
     savePatches(patches);
@@ -132,8 +143,21 @@ export function PhotoStoreProvider({ children }) {
   const { inventory: remoteInventory } = useRemoteInventory();
   const [remoteError, setRemoteError] = useState(null);
 
+  // Firebase mode: hidden / backed-up / renamed photos come from Firestore, so
+  // every device shows the same catalogue. An admin whose browser still holds
+  // changes that were never published keeps seeing them (merged in) until they
+  // press "Publish". If the shared catalogue can't be read (rules not deployed
+  // yet), fall back to this browser's own patches, exactly as before.
+  const localSummary = localCatalogSummary(patches);
+  const unpublished = USE_REMOTE && isAdmin && !published && localSummary.folders.length > 0;
+  const sharedCatalog = USE_REMOTE && !catalogError;
+
   const folders = BASE_FOLDERS.map((f) => {
-    const merged = applyPatch(f, patches[f.id]);
+    const merged = !sharedCatalog
+      ? applyPatch(f, patches[f.id])
+      : catalogKnown
+      ? applyPatch(f, effectivePatch(catalogDocs[f.id], patches[f.id], unpublished))
+      : { ...f, photos: [] }; // first visit, still loading: show nothing rather than the unfiltered catalogue
     return {
       ...merged,
       photos: merged.photos.map((p) => {
@@ -142,11 +166,14 @@ export function PhotoStoreProvider({ children }) {
         // Values left in this browser's old local data are ignored here (and
         // never deleted — the admin "Copy to Firebase" tool migrates them).
         const doc = remoteInventory[`${f.id}:${p.id}`];
+        // A photo sitting in a Backup folder has no inventory document; it
+        // carries the price/stock it had so a restore can bring them back.
+        const keepOwn = !doc && f.adminOnly;
         return {
           ...p,
           folderId: f.id,
-          stock: doc ? doc.physical : null,
-          price: doc && Number.isFinite(doc.price) ? doc.price : null,
+          stock: doc ? doc.physical : keepOwn ? p.stock ?? null : null,
+          price: doc && Number.isFinite(doc.price) ? doc.price : keepOwn ? p.price ?? null : null,
         };
       }),
     };
@@ -176,6 +203,28 @@ export function PhotoStoreProvider({ children }) {
       const next = updater(current);
       return { ...prev, [folderId]: next };
     });
+    // Firebase mode: the same change is also saved to Firestore so every
+    // device sees it (the local copy above stays as a backup).
+    if (USE_REMOTE) remoteCall((store) => updateCatalog(store, folderId, updater));
+  }
+
+  // Shares this browser's old, never-published catalogue changes (hidden /
+  // backed-up / renamed photos) with all devices. Merges — never overwrites —
+  // what is already in Firestore, and only runs when an admin presses the button.
+  async function publishCatalog() {
+    const summary = localCatalogSummary(patches);
+    const r = await remoteCall(async (store) => {
+      for (const folderId of summary.folders) {
+        const local = patches[folderId];
+        await updateCatalog(store, folderId, (remote) => mergeCatalog(remote, local));
+      }
+      return { ok: true };
+    });
+    if (r && r.ok) {
+      try { localStorage.setItem(PUBLISHED_FLAG, "1"); } catch { /* ignore */ }
+      setPublished(true);
+    }
+    return { ok: !!(r && r.ok), summary };
   }
 
   function addPhoto(folderId, photo) {
@@ -336,14 +385,18 @@ export function PhotoStoreProvider({ children }) {
 
     if (photosToBackup.length > 0) {
       const backupId = `backup-${folderId}`;
+      // ids are made once, outside the updater, because the same change is
+      // applied to this browser's copy AND to Firestore and must match.
+      const stamp = Date.now();
+      const bakIds = photosToBackup.map(
+        (_, i) => `bak-${stamp}-${i}-${Math.random().toString(36).slice(2, 7)}`
+      );
       updatePatch(backupId, (patch) => ({
         ...patch,
         added: [
           ...patch.added,
           ...photosToBackup.map((photo, i) => ({
-            id: `bak-${Date.now()}-${i}-${Math.random()
-              .toString(36)
-              .slice(2, 7)}`,
+            id: bakIds[i],
             img: photo.img,
             caption: photo.caption,
             price: photo.price ?? null,
@@ -465,6 +518,8 @@ export function PhotoStoreProvider({ children }) {
         permanentlyDeleteBackupPhotos,
         resetFolder,
         remoteError,
+        unpublishedCatalog: unpublished ? localSummary : null,
+        publishCatalog,
         clearRemoteError: () => setRemoteError(null),
       }}
     >

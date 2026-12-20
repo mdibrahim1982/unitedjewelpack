@@ -1388,3 +1388,5 @@ header.site.banner::after{ display:none; }
   padding:8px 14px; background:var(--red); color:#fff; font-size:14px;
 }
 .update-banner .btn{ background:#fff; color:var(--red-d); border-color:#fff; }
+.catalog-publish{ display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-top:10px; }
+.catalog-publish .mock-data-help{ flex:1 1 260px; }
