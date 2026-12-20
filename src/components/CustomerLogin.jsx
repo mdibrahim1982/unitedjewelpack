@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { limitMobile } from "../customerDetails";
 import { useLanguage } from "../i18n";
 import { useCustomer } from "../customerStore";
 
@@ -81,12 +82,14 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
               name={name}
               className={"field-input" + (errors[name] ? " field-input-error" : "")}
               type={type}
-              inputMode={type === "tel" ? "tel" : undefined}
+              inputMode={type === "tel" ? "numeric" : undefined}
               autoComplete={autoComplete}
               placeholder={t(placeholder)}
               value={fields[name]}
               aria-invalid={!!errors[name]}
-              onChange={(e) => setField(name, e.target.value)}
+              onChange={(e) =>
+                setField(name, name === "mobile" ? limitMobile(e.target.value) : e.target.value)
+              }
             />
             {errors[name] && (
               <span className="field-error-text">

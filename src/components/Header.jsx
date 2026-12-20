@@ -5,6 +5,7 @@ import { useSalesRepAuth } from "../salesRepAuth";
 import { useCustomer } from "../customerStore";
 import { useCart } from "../cartStore";
 import LanguageSwitch from "./LanguageSwitch";
+import Logo from "./Logo";
 
 // Full-width banner: brand + tagline on the left, actions on the right, and
 // — once someone is signed in — a "who's signed in" strip with Logout, so
@@ -47,7 +48,7 @@ export default function Header({ onLogoClick, onAdminClick, onSalesRepClick }) {
           onClick={onLogoClick}
           aria-label="Go to Jewel Boxes home"
         >
-          <span className="banner-mono">UJP</span>
+          <Logo className="banner-logo" />
           <span className="banner-text">
             <span className="banner-title">{t("brandName")}</span>
             <span className="banner-subtitle">{t("brandPlace")}</span>

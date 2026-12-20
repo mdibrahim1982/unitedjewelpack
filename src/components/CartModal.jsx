@@ -5,7 +5,7 @@ import { usePhotoStore } from "../photoStore";
 import { useSalesRepAuth } from "../salesRepAuth";
 import { useAuth } from "../auth";
 import { useCustomer } from "../customerStore";
-import { validateDetails } from "../customerDetails";
+import { validateDetails, limitMobile } from "../customerDetails";
 import {
   collectKnownCustomers,
   matchByShopName,
@@ -378,7 +378,7 @@ export default function CartModal({ onClose }) {
                         }
                         list={name === "shopName" ? "cart-known-shops" : undefined}
                         type={type}
-                        inputMode={type === "tel" ? "tel" : undefined}
+                        inputMode={type === "tel" ? "numeric" : undefined}
                         className={
                           "field-input cart-shop-detail-input" +
                           (fieldErrors[name] ? " field-input-error" : "")
@@ -387,7 +387,9 @@ export default function CartModal({ onClose }) {
                         value={fields[name]}
                         required
                         aria-invalid={!!fieldErrors[name]}
-                        onChange={(e) => setField(name, e.target.value)}
+                        onChange={(e) =>
+                setField(name, name === "mobile" ? limitMobile(e.target.value) : e.target.value)
+              }
                       />
                       {fieldErrors[name] && (
                         <span className="field-error-text">
