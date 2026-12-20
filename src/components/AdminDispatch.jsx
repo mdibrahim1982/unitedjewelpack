@@ -1,4 +1,5 @@
 import { isMobileDevice } from "../device";
+import { buildBillCaption } from "../cartShare";
 import { useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePricing } from "../pricingStore";
@@ -150,6 +151,32 @@ export default function AdminDispatch() {
     setTimeout(() => URL.revokeObjectURL(href), 10000);
   }
 
+  const [captionCopied, setCaptionCopied] = useState(false);
+  async function copyCaption(text) {
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      ok = true;
+    } catch {
+      try {
+        const ta = document.createElement("textarea");
+        ta.value = text;
+        ta.style.position = "fixed";
+        ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(ta);
+      } catch {
+        ok = false;
+      }
+    }
+    if (ok) {
+      setCaptionCopied(true);
+      setTimeout(() => setCaptionCopied(false), 2000);
+    }
+  }
+
   async function shareBill(n) {
     // Some phones (iPhone WhatsApp) drop the text when a file is shared, so the
     // message is also copied: paste it into the caption if it comes up empty.
@@ -269,7 +296,7 @@ export default function AdminDispatch() {
         }
         // On a phone the PDF is only saved when the person asks for it (button).
         if (!canShareFile && !onPhone) downloadFile(file);
-        const info = { url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile };
+        const info = { url, shop: order.shopName, mobile: order.mobile, file, text, canShareFile, caption: buildBillCaption(totals) };
         setNotify(info);
         // On a phone, open the share sheet straight away: the PDF with the details as its caption.
         // (If the phone refuses because too much time passed since the tap, the button stays.)
@@ -430,6 +457,9 @@ export default function AdminDispatch() {
         <div className="dispatch-notify" role="status">
           <button type="button" className="dispatch-notify-close" aria-label={t("notifyClose")} onClick={() => setNotify(null)}>
             ✕
+          </button>
+          <button type="button" className="btn btn-sm btn-ghost dispatch-caption-btn" onClick={() => copyCaption(notify.caption)}>
+            {captionCopied ? t("billCaptionCopied") : t("billCaptionBtn")}
           </button>
           {notify.canShareFile && (
             <button type="button" className="btn btn-sm dispatch-wa-btn" onClick={() => shareBill(notify)}>

@@ -47,6 +47,10 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
 
   const [activeSlug, setActiveSlug] = useState(publicFolders[0]?.slug || null);
   const [view, setView] = useState(openOrderId ? "orders" : "folders");
+  // a second approve link, taken over from another tab, while the dashboard is open
+  useEffect(() => {
+    if (openOrderId) setView("orders");
+  }, [openOrderId]);
   const { pendingOrders, approvedOrders } = useOrders();
   const [mockInfo] = useState(() => mockStatus());
   const [mockFlash, setMockFlash] = useState(() => {
