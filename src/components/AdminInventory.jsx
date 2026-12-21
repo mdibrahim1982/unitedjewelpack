@@ -4,6 +4,7 @@ import { usePhotoStore } from "../photoStore";
 import { useStockLookup } from "./OrderCard";
 import { parseStock, pcToGr } from "../pricingStore";
 import ConfirmDialog from "./ConfirmDialog";
+import AdminPurchaseBill from "./AdminPurchaseBill";
 
 // A per-folder table so an admin can manage stock one category at a time.
 // "Current Stock" is the running total (pieces). Admin adjusts it with a
@@ -26,6 +27,7 @@ export default function AdminInventory() {
   const [damageErrorByRow, setDamageErrorByRow] = useState({});
   const [errorByRow, setErrorByRow] = useState({});
   const [pendingConfirm, setPendingConfirm] = useState(null);
+  const [section, setSection] = useState("stock"); // "stock" | "bill"
 
   const allRows = publicFolders.flatMap((folder) =>
     folder.photos.map((photo) => ({ folder, photo }))
@@ -246,6 +248,32 @@ export default function AdminInventory() {
 
   return (
     <div className="admin-inventory">
+      <div className="inv-sections" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === "stock"}
+          className={"inv-section-btn" + (section === "stock" ? " inv-section-btn-active" : "")}
+          data-testid="inv-stock"
+          onClick={() => setSection("stock")}
+        >
+          {t("stockTab")}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={section === "bill"}
+          className={"inv-section-btn" + (section === "bill" ? " inv-section-btn-active" : "")}
+          data-testid="inv-bill"
+          onClick={() => setSection("bill")}
+        >
+          {t("purchaseBillTab")}
+        </button>
+      </div>
+      {section === "bill" ? (
+        <AdminPurchaseBill />
+      ) : (
+      <>
       <p className="admin-note">{t("inventoryNote")}</p>
 
       <div className="admin-folder-search admin-inventory-search">
@@ -554,6 +582,8 @@ export default function AdminInventory() {
           onCancel={cancelPending}
           onConfirm={confirmPending}
         />
+      )}
+      </>
       )}
     </div>
   );

@@ -141,6 +141,21 @@ await test("customer directory: readable one number at a time, never listed or d
   await assertFails(deleteDoc(doc(asCustomer(), "customerDirectory/9876543210")));
 });
 
+await test("purchase bills: admin creates once; never edited, deleted or read by anyone else", async () => {
+  const bill = { billNo: "A-1", billDate: "2026-12-21", total: 1125, rows: [{ key: "ring-boxes:1", name: "X", pieces: 300, rate: 3.75, amount: 1125 }], createdAt: "2026-12-21T00:00:00.000Z" };
+  await assertSucceeds(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1"), bill));
+  await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1"), bill)); // a second write is an update
+  await assertFails(deleteDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1")));
+  await assertSucceeds(getDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1")));
+  await assertFails(getDoc(doc(asCustomer(), "purchaseBills/2026-12-21_a-1")));
+  await assertFails(getDoc(doc(asRep1(), "purchaseBills/2026-12-21_a-1")));
+  await assertFails(setDoc(doc(asCustomer(), "purchaseBills/2026-12-21_b-1"), bill));
+  await assertFails(setDoc(doc(asRep1(), "purchaseBills/2026-12-21_b-1"), bill));
+  await assertFails(setDoc(doc(asAdmin(), "purchaseBills/bad-id"), bill));
+  await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_b-2"), { ...bill, extra: 1 }));
+  await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_b-3"), { ...bill, rows: [] }));
+});
+
 // ---------------------------------------------------------- wholesale prices (admin only)
 await test("wholesale prices: an admin can write and read them", async () => {
   await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, updatedAt: "t" }));

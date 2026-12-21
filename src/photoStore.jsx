@@ -3,7 +3,8 @@ import { ALL_FOLDERS as BASE_FOLDERS } from "./data";
 import { USE_REMOTE } from "./backend";
 import { getBackend } from "./firebase/backendFactory";
 import { useRemoteInventory } from "./firebase/RemoteInventory";
-import { setPhysical, setPrice, seedIfMissing } from "./firebase/ordersRemote";
+import { setPhysical, setPrice, seedIfMissing, receivePurchaseBill as receiveBillRemote } from "./firebase/ordersRemote";
+import { readLocalBills, saveLocalBill } from "./purchaseBillStore";
 import { useRemoteCatalog } from "./firebase/RemoteCatalog";
 import { useAuth } from "./auth";
 import { copyWholesale } from "./wholesaleBridge";
@@ -351,6 +352,37 @@ export function PhotoStoreProvider({ children }) {
     });
   }
 
+  // Adds a supplier purchase bill's pieces to stock and records the bill, once.
+  // bill: { id, billNo, billDate, total, rows:[{ key, name, pieces, rate, amount }] }
+  // → { ok:true } | { ok:false, code: "duplicate" | "invalid_bill" | "too_much" | "error" }
+  async function receivePurchaseBill(bill) {
+    if (USE_REMOTE) {
+      try {
+        const { store } = await getBackend();
+        return await receiveBillRemote(store, bill);
+      } catch {
+        return { ok: false, code: "error" };
+      }
+    }
+    const rows = (bill.rows || []).filter((r) => r && r.key && Number.isInteger(r.pieces) && r.pieces > 0);
+    if (!bill.id || rows.length === 0) return { ok: false, code: "invalid_bill" };
+    if (readLocalBills()[bill.id]) return { ok: false, code: "duplicate" };
+    adjustStockBatch(
+      rows.map((r) => {
+        const i = r.key.indexOf(":");
+        return { folderId: r.key.slice(0, i), photoId: r.key.slice(i + 1), delta: r.pieces };
+      })
+    );
+    saveLocalBill(bill.id, {
+      billNo: String(bill.billNo),
+      billDate: bill.billDate,
+      total: bill.total,
+      rows,
+      createdAt: new Date().toISOString(),
+    });
+    return { ok: true };
+  }
+
   function deletePhoto(folderId, photoId) {
     deletePhotos(folderId, [photoId]);
   }
@@ -514,6 +546,7 @@ export function PhotoStoreProvider({ children }) {
         updatePrice,
         updateStock,
         adjustStockBatch,
+        receivePurchaseBill,
         deletePhoto,
         deletePhotos,
         restorePhoto,

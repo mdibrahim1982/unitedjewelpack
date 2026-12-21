@@ -29,6 +29,7 @@ import {
 
 export const inventoryPath = (key) => `inventory/${key}`;
 export const orderPath = (id) => `orders/${id}`;
+export const purchaseBillPath = (id) => `purchaseBills/${id}`;
 
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 const iso = (d) => (d instanceof Date ? d : new Date()).toISOString();
@@ -230,6 +231,39 @@ export function setPhysical(store, key, stock, now = new Date()) {
     const cur = inv.get(key);
     if (n < cur.reserved) return { ok: false, code: "below_reserved", reserved: cur.reserved };
     writeInventory(tx, key, cur, { physical: n }, now);
+    return { ok: true };
+  });
+}
+
+// A supplier purchase bill adds its pieces to stock — and is recorded — in ONE transaction, so
+// a bill can never be applied twice (a second try finds the record and stops) and a record
+// never exists without its stock. bill: { id, billNo, billDate, total, rows:[{ key, name, pieces, rate, amount }] }
+export function receivePurchaseBill(store, bill, now = new Date()) {
+  const rows = (bill.rows || []).filter((r) => r && r.key && Number.isInteger(r.pieces) && r.pieces > 0);
+  if (!bill.id || rows.length === 0) return Promise.resolve({ ok: false, code: "invalid_bill" });
+  return store.runTransaction(async (tx) => {
+    if (await tx.get(purchaseBillPath(bill.id))) return { ok: false, code: "duplicate" };
+    const inv = await loadInventory(tx, rows.map((r) => r.key));
+    const add = new Map();
+    for (const r of rows) add.set(r.key, (add.get(r.key) || 0) + r.pieces);
+    for (const [key, pieces] of add) {
+      const cur = inv.get(key);
+      if (cur.physical + pieces > 1000000) return { ok: false, code: "too_much" };
+    }
+    for (const [key, pieces] of add) {
+      const cur = inv.get(key);
+      writeInventory(tx, key, cur, { physical: cur.physical + pieces }, now);
+    }
+    tx.set(
+      purchaseBillPath(bill.id),
+      clean({
+        billNo: String(bill.billNo),
+        billDate: bill.billDate,
+        total: bill.total,
+        rows: rows.map((r) => ({ key: r.key, name: r.name, pieces: r.pieces, rate: r.rate, amount: r.amount })),
+        createdAt: iso(now),
+      })
+    );
     return { ok: true };
   });
 }

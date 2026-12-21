@@ -1482,3 +1482,48 @@ header.site.banner::after{ display:none; }
 }
 
 .field-hint-ok{ display:block; margin-top:4px; font-size:.82rem; color:#2e7d32; }
+
+/* ---- Inventory sections + purchase bill ---- */
+.inv-sections{ display:flex; gap:8px; margin:0 0 12px; }
+.inv-section-btn{ border:1px solid #d9b8b8; background:#fff; color:#7a1219; border-radius:999px; padding:7px 16px; font-weight:600; cursor:pointer; font-size:.9rem; }
+.inv-section-btn-active{ background:#b3141c; color:#fff; border-color:#b3141c; }
+.admin-purchase{ max-width:1100px; margin:0 auto; padding:0 0 24px; }
+.pb-title{ margin:4px 0 6px; }
+.pb-layout{ display:grid; grid-template-columns:minmax(0,5fr) minmax(0,6fr); gap:16px; align-items:start; }
+.pb-preview{ position:sticky; top:8px; display:flex; flex-direction:column; gap:8px; }
+.pb-image{ width:100%; max-height:70vh; object-fit:contain; border:1px solid #eadada; border-radius:10px; background:#fafafa; }
+.pb-pdf{ width:100%; height:70vh; border:1px solid #eadada; border-radius:10px; }
+.pb-upload{ align-self:flex-start; cursor:pointer; }
+.pb-hint{ font-size:.82rem; color:#6b6b6b; margin:2px 0; }
+.pb-head{ display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px; }
+.pb-field{ display:flex; flex-direction:column; gap:3px; font-size:.78rem; color:#555; min-width:0; }
+.pb-field .field-input{ min-width:0; }
+.pb-paste{ margin:6px 0 10px; }
+.pb-paste summary{ cursor:pointer; font-weight:600; color:#7a1219; }
+.pb-paste textarea{ width:100%; margin:6px 0; }
+.pb-rows{ list-style:none; margin:0 0 10px; padding:0; display:flex; flex-direction:column; gap:10px; }
+.pb-row{ border:1px solid #eadada; border-radius:12px; padding:10px; background:#fff; }
+.pb-row-top{ display:flex; gap:8px; align-items:center; }
+.pb-row-no{ width:22px; height:22px; border-radius:50%; background:#fbe9e9; color:#7a1219; font-size:.75rem; display:flex; align-items:center; justify-content:center; flex:none; }
+.pb-name{ flex:1; min-width:0; }
+.pb-remove{ border:0; background:transparent; color:#b3141c; font-size:1rem; cursor:pointer; padding:4px 6px; }
+.pb-nums{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:8px; }
+.pb-match{ margin-top:6px; font-size:.85rem; display:flex; flex-direction:column; gap:6px; }
+.pb-ok{ color:#2e7d32; }
+.pb-bad{ color:#b3141c; }
+.pb-warn{ color:#9a6700; }
+.pb-issue{ margin:4px 0 0; font-size:.82rem; }
+.pb-totals{ display:flex; flex-direction:column; gap:6px; margin:12px 0 6px; }
+.pb-sum{ margin:0; font-weight:700; }
+.pb-check{ display:flex; gap:8px; align-items:flex-start; font-size:.85rem; margin:6px 0 10px; }
+.pb-check input{ appearance:auto; -webkit-appearance:checkbox; width:18px; height:18px; flex:none; margin-top:2px; }
+.pb-problems{ margin:0 0 10px; padding-left:18px; color:#b3141c; font-size:.88rem; }
+.pb-msg{ margin:0 0 10px; font-weight:600; }
+.pb-history-title{ margin:22px 0 6px; }
+.pb-history{ margin:0; padding-left:18px; font-size:.9rem; }
+@media (max-width:760px){
+  .pb-layout{ grid-template-columns:1fr; }
+  .pb-preview{ position:static; }
+  .pb-image, .pb-pdf{ max-height:40vh; height:auto; }
+  .pb-pdf{ height:40vh; }
+}

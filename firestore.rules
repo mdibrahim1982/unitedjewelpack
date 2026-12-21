@@ -215,6 +215,26 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    // ------------------------------------------------- supplier purchase bills
+    // One record per applied bill (id = "<date>_<bill no>"), written in the SAME transaction that
+    // adds its pieces to stock. Create-only: a bill record can never be changed or removed, so
+    // the same bill cannot add stock twice. Admin only, in both directions.
+    match /purchaseBills/{billId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && billId.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-z0-9-]{1,60}')
+        && request.resource.data.keys().hasOnly(['billNo', 'billDate', 'total', 'rows', 'createdAt'])
+        && request.resource.data.billNo is string
+        && request.resource.data.billNo.size() >= 1 && request.resource.data.billNo.size() <= 40
+        && request.resource.data.billDate is string && request.resource.data.billDate.size() == 10
+        && request.resource.data.total is number
+        && request.resource.data.total > 0 && request.resource.data.total < 100000000
+        && request.resource.data.rows is list
+        && request.resource.data.rows.size() >= 1 && request.resource.data.rows.size() <= 300
+        && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 40;
+      allow update, delete: if false;
+    }
+
     // ------------------------------------------------- wholesale prices
     // PRIVATE: the wholesale price and the base (cost) price it came from. Only an admin can read or
     // write them, so a customer or sales rep can never see them (the normal retail price lives in `inventory`, which everyone reads).

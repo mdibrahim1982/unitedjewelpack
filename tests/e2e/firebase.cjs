@@ -323,6 +323,29 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await page.locator("#cust-mobile").fill(CUST.mobile); await page.waitForTimeout(500);
   check("a fresh device: typing the number fills the shop name and location from Firestore", (await page.locator("#cust-shopName").inputValue()) === CUST.shopName && (await page.locator("#cust-location").inputValue()) === CUST.location);
 
+  // supplier purchase bill → stock, in one transaction (Firebase path)
+  await seed({ ...BASE_DOCS, "inventory/ring-boxes:3": inv(200) });
+  await signIn("admin", "boss@x.in", "Boss#123"); await go("admin");
+  await adminTab("Inventory");
+  await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(300);
+  const pbf = (id) => page.locator(`[data-testid="${id}"]`);
+  async function fillBill(no) {
+    await pbf("pb-billno").fill(no);
+    await pbf("pb-name").first().fill("Magenta Diamond Box");
+    await pbf("pb-qty").first().fill("2"); await pbf("pb-rate").first().fill("3.75"); await pbf("pb-amount").first().fill("1125");
+    await pbf("pb-apply").click(); await page.waitForTimeout(150);
+    await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(600);
+  }
+  const billDay = await pbf("pb-date").inputValue();
+  await fillBill("A-1");
+  const invAfter = await doc("inventory/ring-boxes:2");
+  const billRec = await doc(`purchaseBills/${billDay}_a-1`);
+  check("the bill adds 2 GR = 300 pieces to Firestore stock (400 → 700), reserved untouched", invAfter && invAfter.physical === 700 && invAfter.reserved === 0, JSON.stringify(invAfter));
+  check("the bill is recorded with its rows and total in purchaseBills", billRec && billRec.billNo === "A-1" && billRec.total === 1125 && billRec.rows.length === 1 && billRec.rows[0].pieces === 300 && billRec.rows[0].key === "ring-boxes:2", JSON.stringify(billRec));
+  await fillBill("A-1");
+  check("applying the same bill again is refused and stock does not change", /already applied/.test(await pbf("pb-message").innerText()) && (await doc("inventory/ring-boxes:2")).physical === 700);
+  await logout();
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
