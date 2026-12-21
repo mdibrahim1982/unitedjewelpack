@@ -455,7 +455,7 @@ const check = (name, ok, extra = "") => {
   await adminTab("Prices");
   check("the Prices tab opens the form", (await page.locator('[data-testid="admin-pricing"]').count()) === 1);
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
-  check("the folder's backup product is listed too, marked Backup", (await page.locator(".pr-badge").count()) === 1);
+  check("the folder's backup product is in the same list (no separate Backup choice or label)", (await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).count()) === 1 && (await page.locator(".pr-badge").count()) === 0 && !/backup/i.test(await page.locator('[data-testid="admin-pricing"] form').innerText()));
   // base price → both prices are worked out
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
   check("typing only the base price 3.75 fills retail ₹10 and wholesale ₹8", (await page.inputValue('[data-testid="pr-retail"]')) === "10" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "8");
@@ -475,10 +475,15 @@ const check = (name, ok, extra = "") => {
   await page.fill('[data-testid="pr-wholesale"]', "7");
   // tick ONE normal product and the backup product, then apply both prices
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check();
-  await page.locator('[data-testid="pr-item"]', { has: page.locator(".pr-badge") }).locator("input[type=checkbox]").check();
+  await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).locator("input[type=checkbox]").check();
   check("the button says how many products it will change", /Apply to 2 products/.test(await page.locator('[data-testid="pr-apply"]').innerText()));
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
-  check("a summary says what was set", /retail ₹10 and wholesale ₹7 set on 2 products \(1 in backup\)/.test(await page.locator('[data-testid="pr-msg"]').innerText()), await page.locator('[data-testid="pr-msg"]').innerText());
+  // the price boxes and the Apply button stay on screen while the long list is scrolled
+  await page.locator('[data-testid="pr-item"]').last().scrollIntoViewIfNeeded(); await page.waitForTimeout(150);
+  const dockBox = await page.locator('[data-testid="pr-dock"]').boundingBox(); const vp = page.viewportSize();
+  check("the base/retail/wholesale boxes and Apply stay visible at the bottom of the screen while scrolling the list", dockBox && dockBox.y >= 0 && dockBox.y + dockBox.height <= vp.height + 1 && (await page.locator('[data-testid="pr-apply"]').isVisible()), JSON.stringify([dockBox, vp]));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  check("a summary says what was set", /retail ₹10 and wholesale ₹7 set on 2 products\./.test(await page.locator('[data-testid="pr-msg"]').innerText()), await page.locator('[data-testid="pr-msg"]').innerText());
   const whMap = await ls("ujp_wholesale_v1");
   const whKeys = Object.keys(whMap || {});
   check("wholesale saved for exactly those two products (folder + backup)", whKeys.length === 2 && whKeys.includes("backup-ring-boxes:bak-t1") && whKeys.every((k) => whMap[k].price === 7), JSON.stringify(whMap));

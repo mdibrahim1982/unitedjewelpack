@@ -1451,18 +1451,24 @@ header.site.banner::after{ display:none; }
 .pr-calc-result{ display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px; }
 .pr-tools{ align-items:center; }
 .pr-search{ flex:1; min-width:160px; }
-.pr-table-wrap{ max-height:420px; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
+.pr-table-wrap{ border:1px solid #e5e7eb; border-radius:10px; background:#fff; overflow-x:auto; }
 .pr-table{ width:100%; border-collapse:collapse; font-size:.9rem; }
-.pr-table th{ position:sticky; top:0; background:#fafafa; text-align:left; padding:8px; border-bottom:1px solid #e5e7eb; font-size:.8rem; color:#555; }
+.pr-table th{ background:#fafafa; text-align:left; padding:8px; border-bottom:1px solid #e5e7eb; font-size:.8rem; color:#555; }
 .pr-table td{ padding:6px 8px; border-bottom:1px solid #f1f1f1; vertical-align:middle; }
 .pr-row-on{ background:#fff5f5; }
-.pr-thumb{ width:40px; height:40px; object-fit:cover; border-radius:6px; display:block; }
+.pr-thumb{ width:40px; min-width:40px; max-width:none; height:40px; object-fit:cover; border-radius:6px; display:block; }
+.pr-table td:nth-child(2){ width:50px; min-width:50px; }
 .pr-badge{ font-size:.7rem; background:#eef2ff; color:#3730a3; border-radius:999px; padding:1px 8px; margin-left:4px; }
 .pr-none{ color:#999; }
 .pr-msg{ margin:0; padding:8px 12px; border-radius:8px; font-size:.9rem; }
 .pr-msg-ok{ background:#ecfdf5; color:#065f46; }
 .pr-msg-err{ background:#fef2f2; color:#991b1b; }
-.pr-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky; bottom:0; background:#fff; padding:8px 0; }
+.pr-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+/* the price boxes + Apply: always on screen while the product list scrolls (above the floating buttons) */
+.pr-dock{ position:sticky; bottom:0; z-index:100; background:#fff; border-top:2px solid #b3141c; box-shadow:0 -6px 18px rgba(0,0,0,.12); padding:10px 12px calc(10px + var(--safe-bottom, 0px)); margin:0 -12px; display:flex; flex-direction:column; gap:8px; }
+.pr-dock-inputs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+.pr-dock .pr-field{ min-width:0; font-size:.78rem; }
+.pr-dock .pr-msg, .pr-dock .pr-warn{ margin:0; }
 .pr-count{ color:#555; font-size:.9rem; }
 /* price list picker on a dispatch card */
 .dispatch-pricelist{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0; font-size:.9rem; }

@@ -30,7 +30,6 @@ export default function AdminPricing() {
   const { wholesaleOf, baseOf, setWholesaleMany } = useWholesale();
 
   const [folderId, setFolderId] = useState(publicFolders[0]?.id || "");
-  const [includeBackup, setIncludeBackup] = useState(true);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
   const [retail, setRetail] = useState("");
@@ -58,14 +57,13 @@ export default function AdminPricing() {
   const rows = useMemo(() => {
     const list = [];
     for (const p of folder?.photos || []) list.push({ folderId, photo: p, backup: false });
-    if (includeBackup && backup) for (const p of backup.photos) list.push({ folderId: backup.id, photo: p, backup: true });
+    if (backup) for (const p of backup.photos) list.push({ folderId: backup.id, photo: p, backup: true });
     const q = search.trim().toLowerCase();
     return q ? list.filter((r) => String(r.photo.caption || "").toLowerCase().includes(q)) : list;
-  }, [folder, backup, includeBackup, search, folderId]);
+  }, [folder, backup, search, folderId]);
 
   const keyOf = (r) => `${r.folderId}:${r.photo.id}`;
   const picked = rows.filter((r) => selected[keyOf(r)]);
-  const pickedBackup = picked.filter((r) => r.backup).length;
 
   function changeFolder(id) {
     setFolderId(id);
@@ -131,7 +129,6 @@ export default function AdminPricing() {
               type: "ok",
               text: t("pr_applied", {
                 n: picked.length,
-                b: pickedBackup,
                 retail: retailNum !== null ? formatMoney(retailNum) : "—",
                 wholesale: wholesaleNum !== null ? formatMoney(wholesaleNum) : "—",
               }),
@@ -156,41 +153,16 @@ export default function AdminPricing() {
       <p className="admin-pricing-intro">{t("pr_intro")}</p>
 
       <form className="admin-pricing-form" onSubmit={apply}>
-        <div className="pr-row">
-          <label className="pr-field pr-grow">
-            <span>{t("pr_folder")}</span>
-            <select className="field-input" value={folderId} onChange={(e) => changeFolder(e.target.value)} data-testid="pr-folder">
-              {publicFolders.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {translateFolderName(lang, f.slug, f.name)} ({f.photos.length})
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="pr-check">
-            <input type="checkbox" checked={includeBackup} onChange={(e) => setIncludeBackup(e.target.checked)} />
-            <span>{t("pr_includeBackup", { n: backup ? backup.photos.length : 0 })}</span>
-          </label>
-        </div>
-
-        <label className="pr-field pr-base">
-          <span>{t("pr_base")}</span>
-          <input className="field-input" inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="3.75" data-testid="pr-base" />
+        <label className="pr-field">
+          <span>{t("pr_folder")}</span>
+          <select className="field-input" value={folderId} onChange={(e) => changeFolder(e.target.value)} data-testid="pr-folder">
+            {publicFolders.map((f) => (
+              <option key={f.id} value={f.id}>
+                {translateFolderName(lang, f.slug, f.name)} ({f.photos.length + (folders.find((x) => x.id === `backup-${f.id}`)?.photos.length || 0)})
+              </option>
+            ))}
+          </select>
         </label>
-        <p className="pr-hint">{t("pr_baseHint")}</p>
-
-        <div className="pr-row">
-          <label className="pr-field">
-            <span>{t("pr_retail")}</span>
-            <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} placeholder="0" data-testid="pr-retail" />
-          </label>
-          <label className="pr-field">
-            <span>{t("pr_wholesale")}</span>
-            <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => setWholesale(e.target.value)} placeholder="0" data-testid="pr-wholesale" />
-          </label>
-        </div>
-        <p className="pr-hint">{t("pr_blankHint")}</p>
-        {wholesaleAboveRetail && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
 
         <details className="pr-calc">
           <summary>{t("pr_formulaTitle")}</summary>
@@ -248,7 +220,7 @@ export default function AdminPricing() {
                     </td>
                     <td>{r.photo.img && <img className="pr-thumb" src={r.photo.img} alt="" loading="lazy" />}</td>
                     <td>
-                      {r.photo.caption || "—"} {r.backup && <span className="pr-badge">{t("pr_backup")}</span>}
+                      {r.photo.caption || "—"}
                     </td>
                     <td data-testid="pr-base-cell">{bs !== null ? formatMoney(bs) : <span className="pr-none">—</span>}</td>
                     <td>{hasOwnPrice(r.photo) ? formatMoney(unitPriceOf(r.photo)) : <span className="pr-none">{t("pr_notSet")}</span>}</td>
@@ -265,16 +237,34 @@ export default function AdminPricing() {
           </table>
         </div>
 
-        {message && (
-          <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
-            {message.text}
-          </p>
-        )}
-        <div className="pr-actions">
-          <span className="pr-count">{t("pr_selected", { n: picked.length })}</span>
-          <button type="submit" className="btn btn-solid" disabled={busy} data-testid="pr-apply">
-            {t("pr_apply", { n: picked.length })}
-          </button>
+        {/* stays at the bottom of the screen while the product list is scrolled */}
+        <div className="pr-dock" data-testid="pr-dock">
+          <div className="pr-dock-inputs">
+            <label className="pr-field">
+              <span>{t("pr_base")}</span>
+              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="3.75" data-testid="pr-base" />
+            </label>
+            <label className="pr-field">
+              <span>{t("pr_retail")}</span>
+              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} placeholder="0" data-testid="pr-retail" />
+            </label>
+            <label className="pr-field">
+              <span>{t("pr_wholesale")}</span>
+              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => setWholesale(e.target.value)} placeholder="0" data-testid="pr-wholesale" />
+            </label>
+          </div>
+          {wholesaleAboveRetail && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
+          {message && (
+            <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
+              {message.text}
+            </p>
+          )}
+          <div className="pr-actions">
+            <span className="pr-count">{t("pr_selected", { n: picked.length })}</span>
+            <button type="submit" className="btn btn-solid" disabled={busy} data-testid="pr-apply">
+              {t("pr_apply", { n: picked.length })}
+            </button>
+          </div>
         </div>
       </form>
     </div>
