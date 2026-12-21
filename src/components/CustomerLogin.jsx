@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { limitMobile } from "../customerDetails";
 import { useLanguage } from "../i18n";
 import { useCustomer } from "../customerStore";
 import { consumeLockNotice } from "../firebase/sessionLock";
+import { lookupCustomer, rememberCustomer } from "../customerDirectory";
 
 // The default landing page for anyone who isn't signed in as staff. No
 // password — it just records who is ordering, saves it on this device, and
@@ -31,9 +32,37 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
   // signed out here because the number was used on another device, or login refused for that reason
   const [locked, setLocked] = useState(() => consumeLockNotice());
 
+  // fields the customer typed themselves — a lookup never overwrites those
+  const typed = useRef(new Set());
+  const lookupSeq = useRef(0);
+  const [found, setFound] = useState(false);
+
   function setField(name, value) {
+    if (name !== "mobile") typed.current.add(name);
     setFields((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: undefined }));
+    if (name === "mobile") fillFromMobile(value);
+  }
+
+  // When a full 10-digit number is typed, fetch the shop name + location saved for it.
+  async function fillFromMobile(mobile) {
+    const seq = ++lookupSeq.current;
+    if (mobile.length !== 10) {
+      setFound(false);
+      return;
+    }
+    const hit = await lookupCustomer(mobile);
+    if (seq !== lookupSeq.current || !hit) {
+      if (seq === lookupSeq.current) setFound(false);
+      return;
+    }
+    setFields((prev) => ({
+      ...prev,
+      shopName: typed.current.has("shopName") && prev.shopName.trim() ? prev.shopName : hit.shopName,
+      location: typed.current.has("location") && prev.location.trim() ? prev.location : hit.location,
+    }));
+    setErrors((prev) => ({ ...prev, shopName: undefined, location: undefined }));
+    setFound(true);
   }
 
   async function handleSubmit(e) {
@@ -49,12 +78,13 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
     setBlocked(result.blocked || null);
     setLocked(!!result.locked);
     if (!result.ok) setErrors(result.errors);
+    else rememberCustomer(result.values);
   }
 
   const rows = [
+    ["mobile", "mobileLabel", "mobilePlaceholder", "tel", "tel-national"],
     ["shopName", "shopNameLabel", "shopNamePlaceholder", "text", "organization"],
     ["location", "locationLabel", "locationPlaceholder", "text", "address-level2"],
-    ["mobile", "mobileLabel", "mobilePlaceholder", "tel", "tel-national"],
   ];
 
   return (
@@ -109,6 +139,9 @@ export default function CustomerLogin({ onSalesRep, onAdmin }) {
                 setField(name, name === "mobile" ? limitMobile(e.target.value) : e.target.value)
               }
             />
+            {name === "mobile" && found && !errors.mobile && (
+              <span className="field-hint-ok" data-testid="mobile-found">{t("mobileFound")}</span>
+            )}
             {errors[name] && (
               <span className="field-error-text">
                 {t(errors[name] === "mobile_invalid" ? "mobileInvalid" : "fieldRequired")}

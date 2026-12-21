@@ -1480,3 +1480,5 @@ header.site.banner::after{ display:none; }
   -webkit-appearance:auto; appearance:auto;
   width:18px; height:18px; margin:0; flex:none; cursor:pointer; accent-color:#b3141c;
 }
+
+.field-hint-ok{ display:block; margin-top:4px; font-size:.82rem; color:#2e7d32; }

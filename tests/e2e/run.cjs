@@ -96,6 +96,17 @@ const check = (name, ok, extra = "") => {
   check("the session itself is cleared (they are logged out)", (await ls("ujp_customer")) === null);
   await page.locator(".customer-login-prefill .link-btn").click();
   check("'Not you? Clear' empties the form and forgets the details", (await page.locator("#cust-shopName").inputValue()) === "" && (await ls("ujp_last_customer")) === null);
+  check("mobile is the first field on the login form", (await page.locator(".customer-login-field input").first().getAttribute("id")) === "cust-mobile");
+  await page.locator("#cust-mobile").fill(CUST.mobile); await page.waitForTimeout(300);
+  check("typing a known mobile number fills the shop name and location", (await page.locator("#cust-shopName").inputValue()) === CUST.shopName && (await page.locator("#cust-location").inputValue()) === CUST.location);
+  check("…and says so", (await page.locator('[data-testid="mobile-found"]').count()) === 1);
+  await page.locator("#cust-mobile").fill("98765432"); await page.waitForTimeout(200);
+  check("an incomplete number hides the note", (await page.locator('[data-testid="mobile-found"]').count()) === 0);
+  await page.locator("#cust-shopName").fill("My Own Shop"); await page.locator("#cust-mobile").fill(CUST.mobile); await page.waitForTimeout(300);
+  check("what the customer typed is never overwritten by the lookup", (await page.locator("#cust-shopName").inputValue()) === "My Own Shop");
+  await page.locator("#cust-mobile").fill("9000000001"); await page.waitForTimeout(300);
+  check("an unknown number fills nothing new", (await page.locator('[data-testid="mobile-found"]').count()) === 0);
+  await page.locator("#cust-shopName").fill(""); await page.locator("#cust-mobile").fill("");
   await page.locator("#cust-shopName").fill(CUST.shopName); await page.locator("#cust-location").fill(CUST.location); await page.locator("#cust-mobile").fill(CUST.mobile);
   await page.locator(".customer-login-submit").click(); await page.waitForTimeout(250);
   await page.locator(".header-logout-btn").click(); await page.waitForTimeout(250);

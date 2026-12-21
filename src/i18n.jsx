@@ -229,6 +229,7 @@ const STRINGS = {
     dispatchNoMobile: "Dispatched. This order has no valid customer mobile number, so no WhatsApp message was prepared.",
     autofillNote: "We've filled in the details last used on this device — check them and continue.",
     autofillClear: "Not you? Clear",
+    mobileFound: "Welcome back! Shop name and location filled in — please check them.",
     // duplicate uploads
     uploadAdded: "{n} photo(s) uploaded.",
     uploadNothing: "Nothing was uploaded.",
@@ -626,6 +627,7 @@ const STRINGS = {
     dispatchNoMobile: "அனுப்பப்பட்டது. இந்த ஆர்டரில் சரியான வாடிக்கையாளர் மொபைல் எண் இல்லை, அதனால் WhatsApp செய்தி தயாரிக்கப்படவில்லை.",
     autofillNote: "இந்த சாதனத்தில் கடைசியாகப் பயன்படுத்திய விவரங்கள் நிரப்பப்பட்டுள்ளன — சரிபார்த்து தொடரவும்.",
     autofillClear: "நீங்கள் இல்லையா? அழிக்கவும்",
+    mobileFound: "மீண்டும் வருக! கடை பெயர் மற்றும் இடம் நிரப்பப்பட்டுள்ளது — சரிபார்க்கவும்.",
     // sales rep
     salesRepLink: "விற்பனை பிரதிநிதி",
     salesRepLoginTitle: "விற்பனை பிரதிநிதி உள்நுழைவு",

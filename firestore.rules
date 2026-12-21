@@ -197,6 +197,24 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ------------------------------------------------- customer directory
+    // Mobile number → shop name + location, so a returning customer's login form fills itself in.
+    // One document per number (id = 10 digits). Anyone may read ONE document by its id, but the
+    // collection cannot be listed, and nothing can be deleted. Only these two text fields are kept.
+    match /customerDirectory/{mobile} {
+      allow get: if mobile.matches('[6-9][0-9]{9}');
+      allow list: if false;
+      allow create, update: if signedIn()
+        && mobile.matches('[6-9][0-9]{9}')
+        && request.resource.data.keys().hasOnly(['shopName', 'location', 'updatedAt'])
+        && request.resource.data.shopName is string
+        && request.resource.data.shopName.size() >= 2 && request.resource.data.shopName.size() <= 80
+        && request.resource.data.location is string
+        && request.resource.data.location.size() >= 2 && request.resource.data.location.size() <= 80
+        && request.resource.data.get('updatedAt', '') is string;
+      allow delete: if false;
+    }
+
     // ------------------------------------------------- wholesale prices
     // PRIVATE: the wholesale price and the base (cost) price it came from. Only an admin can read or
     // write them, so a customer or sales rep can never see them (the normal retail price lives in `inventory`, which everyone reads).

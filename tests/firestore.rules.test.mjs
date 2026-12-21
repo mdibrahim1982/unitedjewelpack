@@ -129,6 +129,18 @@ await test("a public folder can't be written into the backup collection, nor the
   await assertFails(setDoc(doc(asAdmin(), "catalog/backup-ring-boxes"), cat()));
 });
 
+await test("customer directory: readable one number at a time, never listed or deleted", async () => {
+  // customer directory: one document may be read by its number; no listing, no delete
+  await assertSucceeds(setDoc(doc(asCustomer(), "customerDirectory/9876543210"), { shopName: "Test Gold House", location: "Tirunelveli", updatedAt: "t" }));
+  await assertSucceeds(getDoc(doc(signedOut(), "customerDirectory/9876543210")));
+  await assertFails(getDocs(collection(signedOut(), "customerDirectory")));
+  await assertFails(setDoc(doc(signedOut(), "customerDirectory/9876543210"), { shopName: "Anon", location: "Town" }));
+  await assertFails(setDoc(doc(asCustomer(), "customerDirectory/123"), { shopName: "Test Gold House", location: "Tirunelveli" }));
+  await assertFails(setDoc(doc(asCustomer(), "customerDirectory/9876543211"), { shopName: "Test Gold House", location: "Tirunelveli", extra: 1 }));
+  await assertFails(setDoc(doc(asCustomer(), "customerDirectory/9876543211"), { shopName: "x", location: "Tirunelveli" }));
+  await assertFails(deleteDoc(doc(asCustomer(), "customerDirectory/9876543210")));
+});
+
 // ---------------------------------------------------------- wholesale prices (admin only)
 await test("wholesale prices: an admin can write and read them", async () => {
   await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, updatedAt: "t" }));

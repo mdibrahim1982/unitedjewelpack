@@ -311,6 +311,18 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("an older open copy is told a new version is available", /new version of the site is available/.test(await page.locator(".update-banner").innerText()));
   await page.unroute("**/version.json*");
 
+  // customer directory: a number logged in once fills the form on any device
+  await seed(); await go("");
+  await page.locator("#cust-mobile").fill(CUST.mobile);
+  await page.locator("#cust-shopName").fill(CUST.shopName); await page.locator("#cust-location").fill(CUST.location);
+  await page.locator(".customer-login-submit").click(); await page.waitForTimeout(600);
+  check("login saves shop name + location under the mobile number in the directory", (await doc(`customerDirectory/${CUST.mobile}`))?.shopName === CUST.shopName && (await doc(`customerDirectory/${CUST.mobile}`))?.location === CUST.location);
+  await logout();
+  await page.evaluate(() => { localStorage.removeItem("ujp_last_customer"); localStorage.removeItem("ujp_customer"); });
+  await go("");
+  await page.locator("#cust-mobile").fill(CUST.mobile); await page.waitForTimeout(500);
+  check("a fresh device: typing the number fills the shop name and location from Firestore", (await page.locator("#cust-shopName").inputValue()) === CUST.shopName && (await page.locator("#cust-location").inputValue()) === CUST.location);
+
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();
   console.log(failures ? `\n${failures} CHECK(S) FAILED (${passes} passed)\n` : `\nALL ${passes} CHECKS PASSED\n`);
