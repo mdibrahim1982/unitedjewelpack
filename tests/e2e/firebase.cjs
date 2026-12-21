@@ -358,6 +358,22 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("a new item (no photo) is saved to the shared catalogue", newPhoto && newPhoto.noPhoto === true && newPhoto.img === "", JSON.stringify(catDoc));
   check("…its Firestore stock is 144 pieces (1 GR) and it has a retail price", newInvPath && newInvPath === `inventory/ring-boxes:${newPhoto && newPhoto.id}` && all[newInvPath].data.price > 0, JSON.stringify(newInvPath));
   check("…and its base 3.75 and wholesale price are in the admin-only collection", newPhoto && all[`wholesalePrices/ring-boxes:${newPhoto.id}`] && all[`wholesalePrices/ring-boxes:${newPhoto.id}`].data.base === 3.75 && all[`wholesalePrices/ring-boxes:${newPhoto.id}`].data.price > 0);
+  const TVL = "N. Inox 1X4 Red | 3 | 11.50 | 4968\nN. Inox 1X4 Sandal | 3 | 11.50 | 4968\nN. Inox 1X4 Pink | 3 | 12 | 5184\nN. Inox 1X4 Cream | 3 | 18 | 7776\nN. Inox 1X4 Blue | 3 | 12 | 5184\nFlower Nasia Cream | 10 | 200 | 2000\nFlower Zero Blue | 10 | 320 | 3200\nFlower Zero Green | 10 | 320 | 3200\nFlower Zero Cream | 10 | 350 | 3500\nFlower Zero Pink | 10 | 320 | 3200\nFlower Zero Beet | 10 | 250 | 2500\nJazz Kamal Red | 5 | 4.95 | 3564\nZero Fitting | 43 | 40 | 1720\nInox 1X4 Fitting | 15 | 250 | 3750\nJazz Kamal Sandal | 5 | 4.95 | 3564\nArya Kamal Sandal | 5 | 5.40 | 3888\nArya Kamal Red | 5 | 5.40 | 3888";
+  await pbf("pb-billno").fill("426"); await pbf("pb-date").fill("2026-12-19");
+  await pbf("pb-paste").fill(TVL); await pbf("pb-paste-add").click(); await page.waitForTimeout(200);
+  check("pasting the 17 split-up lines creates 17 rows", (await pbf("pb-row").count()) === 17 && (await pbf("pb-name").first().inputValue()) === "N. Inox 1X4 Red" && (await pbf("pb-qty").first().inputValue()) === "3" && (await pbf("pb-rate").first().inputValue()) === "11.5" && (await pbf("pb-amount").first().inputValue()) === "4968");
+  await pbf("pb-printed").fill("66054");
+  check("nothing is applied until the items are matched", await pbf("pb-apply").isDisabled() && (await pbf("pb-make-all-new").count()) === 1);
+  await pbf("pb-make-all-new").click(); await page.waitForTimeout(150);
+  check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 17 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
+  await pbf("pb-apply").click(); await page.waitForTimeout(150);
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
+  const all2 = await dump();
+  const bill426 = all2["purchaseBills/2026-12-19_426"]?.data;
+  check("bill 426 is recorded: 17 rows, ₹66054, 153 GR = 22032 pieces", bill426 && bill426.rows.length === 17 && bill426.total === 66054 && bill426.rows.reduce((n, r) => n + r.pieces, 0) === 22032, JSON.stringify(bill426 && bill426.total));
+  const newItems = ((all2["catalog/ring-boxes"]?.data || {}).added || []).filter((x) => x.noPhoto);
+  check("17 more products exist without photos, each with stock in Firestore", newItems.length === 18 && newItems.every((x) => all2[`inventory/ring-boxes:${x.id}`] && all2[`inventory/ring-boxes:${x.id}`].data.physical > 0));
+  check("e.g. N. Inox 1X4 Cream got 432 pcs (3 GR) and base ₹18 per piece (7776 ÷ 432)", (() => { const it = newItems.find((x) => x.caption === "N. Inox 1X4 Cream"); return it && all2[`inventory/ring-boxes:${it.id}`].data.physical === 432 && all2[`wholesalePrices/ring-boxes:${it.id}`].data.base === 18; })());
   await logout();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));

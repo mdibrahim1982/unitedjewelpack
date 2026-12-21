@@ -76,8 +76,10 @@ export default function AdminPurchaseBill() {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!f) return;
+    ocrSeq.current++; // forget any earlier reading
+    setOcr({ state: "idle", progress: 0 });
+    setOcrText("");
     setFile({ url: URL.createObjectURL(f), type: f.type, name: f.name, blob: f });
-    runOcr(f);
   }
 
   // Reads the bill picture/PDF and adds what it finds as rows. If it can't, the admin types them.
@@ -245,7 +247,7 @@ export default function AdminPurchaseBill() {
               {ocr.state === "failed" && <p className="pb-bad">{t(ocr.reason === "none" ? "pb_ocrNone" : "pb_ocrFailed")}</p>}
               {ocr.state !== "reading" && (
                 <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-ocr-again" onClick={() => file.blob && runOcr(file.blob)}>
-                  🔍 {t("pb_ocrAgain")}
+                  🔍 {t(ocr.state === "idle" ? "pb_ocrRun" : "pb_ocrAgain")}
                 </button>
               )}
               {ocrText && (
@@ -286,7 +288,7 @@ export default function AdminPurchaseBill() {
             </label>
           </div>
 
-          <details className="pb-paste">
+          <details className="pb-paste" open>
             <summary>{t("pb_pasteTitle")}</summary>
             <p className="pb-hint">{t("pb_pasteHint")}</p>
             <textarea className="field-input" rows={4} value={pasteText} data-testid="pb-paste" onChange={(e) => setPasteText(e.target.value)} />
@@ -301,6 +303,23 @@ export default function AdminPurchaseBill() {
             ))}
           </datalist>
 
+          {analysed.filter((a) => !a.product && !a.isNew && a.row.name.trim().length >= 2 && a.match.status !== "ambiguous").length >= 2 && (
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm pb-newbtn"
+              data-testid="pb-make-all-new"
+              onClick={() =>
+                setRows((prev) =>
+                  prev.map((r) => {
+                    const a = analysed.find((x) => x.row.id === r.id);
+                    return a && !a.product && !a.isNew && r.name.trim().length >= 2 && a.match.status !== "ambiguous" ? { ...r, newItem: true } : r;
+                  })
+                )
+              }
+            >
+              ➕ {t("pb_makeAllNew", { n: analysed.filter((a) => !a.product && !a.isNew && a.row.name.trim().length >= 2 && a.match.status !== "ambiguous").length })}
+            </button>
+          )}
           <ul className="pb-rows">
             {analysed.map(({ row, match, product, isNew, errors, warnings }, i) => (
               <li className="pb-row" key={row.id} data-testid="pb-row">
