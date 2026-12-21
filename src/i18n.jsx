@@ -817,9 +817,10 @@ const STORAGE_KEY = "ujp_lang";
 export function LanguageProvider({ children }) {
   const [lang, setLang] = useState(() => {
     try {
-      return localStorage.getItem(STORAGE_KEY) === "ta" ? "ta" : "en";
+      // Tamil unless this device has explicitly chosen English
+      return localStorage.getItem(STORAGE_KEY) === "en" ? "en" : "ta";
     } catch {
-      return "en";
+      return "ta";
     }
   });
 

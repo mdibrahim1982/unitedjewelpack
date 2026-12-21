@@ -47,7 +47,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   async function seed(docs = BASE_DOCS, extraLocal = {}) {
     await page.goto(BASE);
     await page.evaluate(([accounts, docs, extra]) => {
-      localStorage.clear(); sessionStorage.clear();
+      localStorage.clear(); sessionStorage.clear(); localStorage.setItem("ujp_lang", "en");
       localStorage.setItem("ujp_photo_prices_reset_v1", "1");
       localStorage.setItem("ujp_memory_accounts", JSON.stringify(accounts));
       const db = {}; for (const [p, d] of Object.entries(docs)) db[p] = { data: d, version: 1 };

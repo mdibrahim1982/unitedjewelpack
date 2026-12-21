@@ -39,7 +39,7 @@ const check = (name, ok, extra = "") => {
   async function reset(stock = { "1": 1000, "2": 400, "3": 200 }, extra = {}) {
     await page.goto(BASE);
     await page.evaluate(([stock, extra]) => {
-      localStorage.clear(); sessionStorage.clear();
+      localStorage.clear(); sessionStorage.clear(); localStorage.setItem("ujp_lang", "en");
       localStorage.setItem("ujp_photo_prices_reset_v1", "1");
       localStorage.setItem("ujp_photo_patches", JSON.stringify({ "ring-boxes": { deletedIds: [], edits: {}, prices: { "1": 8, "2": 8, "3": 8 }, added: [], stock } }));
       for (const [k, v] of Object.entries(extra)) localStorage.setItem(k, JSON.stringify(v));
@@ -83,6 +83,13 @@ const check = (name, ok, extra = "") => {
   check("sales rep on the home page: hidden", (await page.locator(".footer-slogan").count()) === 0);
   await role("admin"); await go("");
   check("admin on the home page: hidden", (await page.locator(".footer-slogan").count()) === 0);
+
+  console.log("\n2b. Default language");
+  await reset(); await page.evaluate(() => localStorage.removeItem("ujp_lang")); await go("");
+  check("first visit (nothing chosen) opens in Tamil", /வரவேற்கிறோம்/.test(await page.locator(".customer-login-title").innerText()));
+  await page.locator(".lang-btn", { hasText: "EN" }).first().click(); await page.waitForTimeout(150); await page.reload(); await page.waitForTimeout(300);
+  check("choosing English is remembered", (await page.locator(".customer-login-title").innerText()).trim() === "Welcome");
+  await page.evaluate(() => localStorage.setItem("ujp_lang", "en"));
 
   console.log("\n3. Autofill — customer login");
   await reset(); await go("");
@@ -578,7 +585,7 @@ const check = (name, ok, extra = "") => {
   await mp.addInitScript(OPEN_STUB);
   await mp.goto(BASE);
   await mp.evaluate(([c]) => {
-    localStorage.clear(); sessionStorage.clear();
+    localStorage.clear(); sessionStorage.clear(); localStorage.setItem("ujp_lang", "en");
     localStorage.setItem("ujp_photo_prices_reset_v1", "1");
     localStorage.setItem("ujp_photo_patches", JSON.stringify({ "ring-boxes": { deletedIds: [], edits: {}, prices: { "1": 8 }, added: [], stock: { "1": 1000 } } }));
     localStorage.setItem("ujp_customer", JSON.stringify(c));
