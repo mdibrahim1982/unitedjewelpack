@@ -197,6 +197,19 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // ------------------------------------------------- wholesale prices
+    // PRIVATE: only an admin can read or write them, so a customer or sales rep can never
+    // see them (the normal retail price lives in `inventory`, which everyone reads).
+    match /wholesalePrices/{key} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['price', 'updatedAt'])
+        && (request.resource.data.price == null
+            || (request.resource.data.price is number
+                && request.resource.data.price > 0
+                && request.resource.data.price < 1000000));
+    }
+
     // everything else is closed
   }
 }

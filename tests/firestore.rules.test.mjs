@@ -129,6 +129,27 @@ await test("a public folder can't be written into the backup collection, nor the
   await assertFails(setDoc(doc(asAdmin(), "catalog/backup-ring-boxes"), cat()));
 });
 
+// ---------------------------------------------------------- wholesale prices (admin only)
+await test("wholesale prices: an admin can write and read them", async () => {
+  await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, updatedAt: "t" }));
+  await assertSucceeds(getDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1")));
+  await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: null, updatedAt: "t" })); // clearing
+});
+await test("wholesale prices: customers, sales reps and signed-out visitors can NOT read or write them", async () => {
+  await assertFails(getDoc(doc(asCustomer(), "wholesalePrices/ring-boxes:1")));
+  await assertFails(getDocs(collection(asCustomer(), "wholesalePrices")));
+  await assertFails(getDoc(doc(asRep1(), "wholesalePrices/ring-boxes:1")));
+  await assertFails(getDoc(doc(signedOut(), "wholesalePrices/ring-boxes:1")));
+  await assertFails(setDoc(doc(asCustomer(), "wholesalePrices/ring-boxes:1"), { price: 1, updatedAt: "t" }));
+  await assertFails(setDoc(doc(asRep1(), "wholesalePrices/ring-boxes:1"), { price: 1, updatedAt: "t" }));
+});
+await test("wholesale prices: rejects a zero, negative, text or extra-field value", async () => {
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 0, updatedAt: "t" }));
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: -3, updatedAt: "t" }));
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: "8", updatedAt: "t" }));
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 8, updatedAt: "t", note: "x" }));
+});
+
 // ---------------------------------------------------------- orders: creating
 await test("a customer (anonymous) can create their OWN pending order", () => assertSucceeds(setDoc(doc(asCustomer("c1"), "orders/c1-order"), customerOrder("c1-order", "c1"))));
 await test("…also via a transaction that first checks the id doesn't exist (what the app does)", async () => {

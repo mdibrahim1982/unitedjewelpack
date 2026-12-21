@@ -10,6 +10,7 @@ import { BASE_IMAGE_HASHES } from "../baseImageHashes";
 import { buildDuplicateIndex, addToIndex, checkUpload, fileStem } from "../duplicates";
 import AdminOrders from "./AdminOrders";
 import AdminDispatch from "./AdminDispatch";
+import AdminPricing from "./AdminPricing";
 import { useOrders } from "../ordersStore";
 import {
   loadMockData,
@@ -511,9 +512,21 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
             <span className="admin-tab-badge">{approvedOrders.length}</span>
           )}
         </button>
+        <button
+          type="button"
+          className={
+            "admin-view-tab" + (view === "pricing" ? " admin-view-tab-active" : "")
+          }
+          data-testid="tab-prices"
+          onClick={() => setView("pricing")}
+        >
+          {t("pricesTab")}
+        </button>
       </div>
 
-      {view === "inventory" ? (
+      {view === "pricing" ? (
+        <AdminPricing />
+      ) : view === "inventory" ? (
         <AdminInventory />
       ) : view === "orders" ? (
         <AdminOrders focusOrderId={openOrderId} />

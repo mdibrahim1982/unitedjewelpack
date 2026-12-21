@@ -6,6 +6,7 @@ import { useRemoteInventory } from "./firebase/RemoteInventory";
 import { setPhysical, setPrice, seedIfMissing } from "./firebase/ordersRemote";
 import { useRemoteCatalog } from "./firebase/RemoteCatalog";
 import { useAuth } from "./auth";
+import { copyWholesale } from "./wholesaleBridge";
 import { updateCatalog, mergeCatalog, effectivePatch, localCatalogSummary } from "./catalogSync";
 
 // Local copy (not imported from pricingStore, which depends on this file).
@@ -391,6 +392,8 @@ export function PhotoStoreProvider({ children }) {
       const bakIds = photosToBackup.map(
         (_, i) => `bak-${stamp}-${i}-${Math.random().toString(36).slice(2, 7)}`
       );
+      // the wholesale price (admin-only) goes with the product into the backup
+      copyWholesale(photosToBackup.map((photo, i) => ({ from: `${folderId}:${photo.id}`, to: `${backupId}:${bakIds[i]}` })));
       updatePatch(backupId, (patch) => ({
         ...patch,
         added: [
@@ -462,6 +465,7 @@ export function PhotoStoreProvider({ children }) {
       // A restored product gets a NEW id, so in Firebase mode its inventory
       // document is created from the stock/price it had when it was backed up
       // (never overwriting an existing one).
+      copyWholesale(photos.map((photo, i) => ({ from: `${backupFolderId}:${photo.id}`, to: `${targetFolderId}:${ids[i]}` })));
       if (USE_REMOTE) {
         const seeds = photos.map((photo, i) => ({
           key: `${targetFolderId}:${ids[i]}`,

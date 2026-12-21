@@ -1405,7 +1405,7 @@ header.site.banner::after{ display:none; }
   .cart-order-btn{ min-width:0; }
   .admin-view-tabs{ flex-wrap:nowrap; gap:3px; padding:5px; overflow-x:auto; scrollbar-width:none; }
   .admin-view-tabs::-webkit-scrollbar{ display:none; }
-  .admin-view-tab{ flex:1 1 auto; white-space:nowrap; padding:8px 9px; font-size:12.5px; }
+  .admin-view-tab{ flex:1 1 auto; white-space:nowrap; padding:8px 5px; font-size:11px; gap:2px; }
   .admin-view-tab .admin-tab-badge{ margin-left:4px; min-width:16px; height:16px; font-size:10px; }
   /* the dispatch result stays on screen however far down the order list is scrolled */
   .dispatch-notify{
@@ -1432,3 +1432,45 @@ header.site.banner::after{ display:none; }
 .bill-preview-head{ display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px; border-bottom:1px solid #e5e7eb; }
 .bill-preview-pages{ overflow:auto; padding:10px; display:flex; flex-direction:column; gap:12px; }
 .bill-preview-img{ width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; display:block; }
+
+/* Prices tab (retail + wholesale form) */
+.admin-pricing{ max-width:900px; margin:0 auto; padding:8px 0 24px; }
+.admin-pricing-title{ margin:4px 0 6px; }
+.admin-pricing-intro{ color:#555; font-size:.92rem; margin:0 0 14px; }
+.admin-pricing-form{ display:flex; flex-direction:column; gap:10px; }
+.pr-row{ display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; }
+.pr-field{ display:flex; flex-direction:column; gap:4px; min-width:150px; flex:1; font-size:.85rem; color:#444; }
+.pr-grow{ flex:2; min-width:200px; }
+.pr-check{ display:flex; align-items:center; gap:6px; font-size:.88rem; color:#444; }
+.pr-hint{ margin:0; font-size:.82rem; color:#777; }
+.pr-warn{ margin:0; font-size:.86rem; color:#b45309; font-weight:600; }
+.pr-calc{ border:1px solid #e5e7eb; border-radius:10px; padding:8px 12px; background:#fff; }
+.pr-calc summary{ cursor:pointer; font-weight:600; color:#b3141c; }
+.pr-calc-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin:10px 0; }
+.pr-calc-field{ display:flex; flex-direction:column; gap:4px; font-size:.82rem; color:#444; }
+.pr-calc-result{ display:flex; gap:16px; flex-wrap:wrap; align-items:center; margin-top:8px; }
+.pr-tools{ align-items:center; }
+.pr-search{ flex:1; min-width:160px; }
+.pr-table-wrap{ max-height:420px; overflow:auto; border:1px solid #e5e7eb; border-radius:10px; background:#fff; }
+.pr-table{ width:100%; border-collapse:collapse; font-size:.9rem; }
+.pr-table th{ position:sticky; top:0; background:#fafafa; text-align:left; padding:8px; border-bottom:1px solid #e5e7eb; font-size:.8rem; color:#555; }
+.pr-table td{ padding:6px 8px; border-bottom:1px solid #f1f1f1; vertical-align:middle; }
+.pr-row-on{ background:#fff5f5; }
+.pr-thumb{ width:40px; height:40px; object-fit:cover; border-radius:6px; display:block; }
+.pr-badge{ font-size:.7rem; background:#eef2ff; color:#3730a3; border-radius:999px; padding:1px 8px; margin-left:4px; }
+.pr-none{ color:#999; }
+.pr-msg{ margin:0; padding:8px 12px; border-radius:8px; font-size:.9rem; }
+.pr-msg-ok{ background:#ecfdf5; color:#065f46; }
+.pr-msg-err{ background:#fef2f2; color:#991b1b; }
+.pr-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; position:sticky; bottom:0; background:#fff; padding:8px 0; }
+.pr-count{ color:#555; font-size:.9rem; }
+/* price list picker on a dispatch card */
+.dispatch-pricelist{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0; font-size:.9rem; }
+.dispatch-pricelist label{ display:flex; align-items:center; gap:4px; }
+.dispatch-pricelist-warn{ flex-basis:100%; margin:0; color:#b45309; font-size:.84rem; }
+/* The site resets every <input> to appearance:none; bring back real checkboxes / radios here */
+.admin-pricing input[type="checkbox"],
+.dispatch-pricelist input[type="radio"]{
+  -webkit-appearance:auto; appearance:auto;
+  width:18px; height:18px; margin:0; flex:none; cursor:pointer; accent-color:#b3141c;
+}

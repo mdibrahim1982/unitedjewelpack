@@ -204,6 +204,22 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await row2.locator("button", { hasText: "Clear" }).click(); await page.waitForTimeout(600);
   check("clearing unreserved stock writes physical 0 to Firestore", (await doc("inventory/ring-boxes:2")).physical === 0);
 
+  console.log("\n8b. Prices tab: retail goes to inventory, wholesale to the admin-only wholesalePrices collection");
+  await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(1000, 0), "inventory/ring-boxes:2": inv(400, 0) });
+  await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
+  await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
+  await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]").check();
+  await page.fill('[data-testid="pr-retail"]', "11"); await page.fill('[data-testid="pr-wholesale"]', "8");
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(700);
+  check("retail price is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 11, JSON.stringify(await doc("inventory/ring-boxes:1")));
+  const whDoc = await doc("wholesalePrices/ring-boxes:1");
+  check("wholesale price is written to wholesalePrices/<folder:photo>, not to inventory", whDoc && whDoc.price === 8 && (await doc("inventory/ring-boxes:1")).wholesale === undefined, JSON.stringify(whDoc));
+  check("the other product is untouched", (await doc("wholesalePrices/ring-boxes:2")) === undefined && (await doc("inventory/ring-boxes:2")).price !== 11);
+  await page.reload(); await page.waitForTimeout(700);
+  await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
+  check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
+  await page.evaluate(() => { sessionStorage.clear(); });
+
   console.log("\n9. Migration: this browser's old data → Firestore, once");
   const localPatches = { "ring-boxes": { deletedIds: [], edits: {}, prices: { "1": 8, "2": 7.5 }, stock: { "1": 1000, "2": 400 }, added: [] } };
   const localOrders = [

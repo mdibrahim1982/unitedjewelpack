@@ -448,6 +448,77 @@ const check = (name, ok, extra = "") => {
   }
 
   // ---- 24. approve link, phone layout, WhatsApp on a phone ----
+  // ---- 23b. Prices tab: retail + wholesale in one form, wholesale chosen at dispatch ----
+  console.log("\n23b. Prices tab: one form for retail + wholesale (folder and backup); wholesale picked at dispatch");
+  await reset();
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("ujp_photo_patches") || "{}"); p["backup-ring-boxes"] = { deletedIds: [], edits: {}, prices: {}, stock: {}, added: [{ id: "bak-t1", img: "/x.jpg", caption: "Backed Up Ring", price: 5, stock: 0, fromFolderId: "ring-boxes" }] }; localStorage.setItem("ujp_photo_patches", JSON.stringify(p)); });
+  await adminTab("Prices");
+  check("the Prices tab opens the form", (await page.locator('[data-testid="admin-pricing"]').count()) === 1);
+  await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
+  check("the folder's backup product is listed too, marked Backup", (await page.locator(".pr-badge").count()) === 1);
+  // calculator
+  await page.locator(".pr-calc summary").click();
+  await page.fill('[data-testid="pr-cost"]', "3.75"); await page.waitForTimeout(100);
+  const calcText = await page.locator('[data-testid="pr-calc-result"]').innerText();
+  check("calculator: cost 3.75 → retail ₹10 and wholesale ₹8", /Retail \/ pc:\s*₹10/.test(calcText) && /Wholesale \/ pc:\s*₹8/.test(calcText), calcText);
+  await page.locator('[data-testid="pr-use-calc"]').click();
+  check("'Use these prices' fills both boxes", (await page.inputValue('[data-testid="pr-retail"]')) === "10" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "8");
+  // empty / invalid / nothing ticked
+  await page.fill('[data-testid="pr-retail"]', ""); await page.fill('[data-testid="pr-wholesale"]', "");
+  await page.locator('[data-testid="pr-apply"]').click();
+  check("nothing typed → asked to enter a price", /Enter a retail price/.test(await page.locator('[data-testid="pr-msg"]').innerText()));
+  await page.fill('[data-testid="pr-retail"]', "10"); await page.fill('[data-testid="pr-wholesale"]', "7");
+  await page.locator('[data-testid="pr-apply"]').click();
+  check("nothing ticked → asked to tick a product", /Tick at least one/.test(await page.locator('[data-testid="pr-msg"]').innerText()));
+  await page.fill('[data-testid="pr-wholesale"]', "12");
+  check("wholesale above retail shows a warning", (await page.locator('[data-testid="pr-warn"]').count()) === 1);
+  await page.fill('[data-testid="pr-wholesale"]', "7");
+  // tick ONE normal product and the backup product, then apply both prices
+  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check();
+  await page.locator('[data-testid="pr-item"]', { has: page.locator(".pr-badge") }).locator("input[type=checkbox]").check();
+  check("the button says how many products it will change", /Apply to 2 products/.test(await page.locator('[data-testid="pr-apply"]').innerText()));
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  check("a summary says what was set", /retail ₹10 and wholesale ₹7 set on 2 products \(1 in backup\)/.test(await page.locator('[data-testid="pr-msg"]').innerText()), await page.locator('[data-testid="pr-msg"]').innerText());
+  const whMap = await ls("ujp_wholesale_v1");
+  const whKeys = Object.keys(whMap || {});
+  check("wholesale saved for exactly those two products (folder + backup)", whKeys.length === 2 && whKeys.includes("backup-ring-boxes:bak-t1") && whKeys.every((k) => whMap[k] === 7), JSON.stringify(whMap));
+  const paP = await patches();
+  const nKey = whKeys.find((k) => k.startsWith("ring-boxes:"));
+  const nId = nKey.split(":")[1];
+  check("retail price set on the folder product AND on its backup copy", paP["ring-boxes"].prices[nId] === 10 && paP["backup-ring-boxes"].added[0].price === 10, JSON.stringify([paP["ring-boxes"].prices, paP["backup-ring-boxes"].added[0].price]));
+  // retail only: wholesale stays
+  await page.fill('[data-testid="pr-retail"]', "12"); await page.fill('[data-testid="pr-wholesale"]', "");
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  const wh2 = await ls("ujp_wholesale_v1"); const pbp = await patches();
+  check("an empty wholesale box leaves the wholesale price alone; retail is updated", wh2[nKey] === 7 && pbp["ring-boxes"].prices[nId] === 12);
+  // dispatch: retail by default, wholesale on request
+  const oId = nId === "1" ? "2" : "1";
+  await page.evaluate(([a, b]) => { const mk = (id, shop, k) => ({ id, status: "approved", createdAt: new Date().toISOString(), shopName: shop, location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: `ring-boxes:${k}`, folderId: "ring-boxes", photoId: k, caption: "Item " + k, pieces: 150 }], reservedLines: [{ key: `ring-boxes:${k}`, pieces: 150 }] }); localStorage.setItem("ujp_orders", JSON.stringify([mk("wha", "Shop Priced", a), mk("whb", "Shop Unpriced", b)])); }, [nId, oId]);
+  await adminTab("Dispatch");
+  await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
+  const whCardA = page.locator(".order-card-approved", { hasText: "Shop Priced" });
+  const whCardB = page.locator(".order-card-approved", { hasText: "Shop Unpriced" });
+  check("every approved order has a Retail / Wholesale choice, Retail selected by default", (await whCardA.locator('[data-testid="pricelist"] input:checked').getAttribute("value")) === "retail");
+  await whCardA.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  const cpA1 = (await page.evaluate(() => window.__copied)) || ("nId=" + nId + " card=" + (await whCardA.innerText()).replace(/\s+/g, " ").slice(0, 400)); check("retail bill: 150 pcs × ₹12 = ₹1800", /மொத்த தொகை : ₹1800\n/.test(cpA1), cpA1);
+  await whCardA.locator('[data-testid="pricelist"] input[value="wholesale"]').check(); await page.waitForTimeout(150);
+  await whCardA.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  check("wholesale bill: 150 pcs × ₹7 = ₹1050", /மொத்த தொகை : ₹1050\n/.test(await page.evaluate(() => window.__copied)));
+  check("no warning when the wholesale price exists", (await whCardA.locator('[data-testid="pricelist-missing"]').count()) === 0);
+  await whCardB.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  const retailB = await page.evaluate(() => window.__copied);
+  await whCardB.locator('[data-testid="pricelist"] input[value="wholesale"]').check(); await page.waitForTimeout(150);
+  check("a product with no wholesale price → warning, and retail is used for it", (await whCardB.locator('[data-testid="pricelist-missing"]').count()) === 1);
+  await whCardB.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  check("…so that bill is the same as the retail one", (await page.evaluate(() => window.__copied)) === retailB);
+  await whCardA.locator('[data-testid="pricelist"] input[value="wholesale"]').check();
+  await whCardA.locator(".bill-preview-btn").click(); await page.waitForTimeout(500);
+  check("Preview bill works with the wholesale list chosen", (await page.locator('[data-testid="bill-preview-img"]').count()) === 1);
+  await page.keyboard.press("Escape");
+  // customers never see the wholesale price or the Prices tab
+  await role("customer"); await go("ring-boxes");
+  check("customers see no wholesale price anywhere", !/wholesale/i.test(await page.locator("body").innerText()));
+
   console.log("\n24. Approve link in the order message; phone behaviour");
   await reset(); await role("customer"); await go("ring-boxes"); await addToCart(1, 1);
   await page.locator(".cart-float").click(); await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
@@ -508,7 +579,7 @@ const check = (name, ok, extra = "") => {
   await mp.goto(BASE); await mp.evaluate(() => { sessionStorage.setItem("ujp_admin_session", "true"); localStorage.removeItem("ujp_customer"); });
   await mp.goto(`${BASE}#/admin`); await mp.reload(); await mp.waitForTimeout(400);
   const tabs = await mp.locator(".admin-view-tab").evaluateAll((els) => els.map((e) => { const r = e.getBoundingClientRect(); return [Math.round(r.y), Math.round(r.right)]; }));
-  check("phone: all admin tabs (incl. Dispatch) are on one row inside the screen", tabs.length === 4 && new Set(tabs.map((t) => t[0])).size === 1 && Math.max(...tabs.map((t) => t[1])) <= 390, JSON.stringify(tabs));
+  check("phone: all admin tabs (incl. Dispatch) are on one row inside the screen", tabs.length === 5 && new Set(tabs.map((t) => t[0])).size === 1 && Math.max(...tabs.map((t) => t[1])) <= 390, JSON.stringify(tabs));
   // dispatch on a phone: tap Confirm → in-page OK → the share sheet opens with the PDF and the details as its caption
   await mp.addInitScript(() => { window.__shared = null; navigator.canShare = () => true; navigator.share = async (d) => { window.__shared = { n: d.files.map((f) => f.name + ":" + f.type), text: d.text }; }; });
   await mp.goto(BASE);

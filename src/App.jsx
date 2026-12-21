@@ -26,6 +26,7 @@ import { RemoteInventoryProvider } from "./firebase/RemoteInventory";
 import { RemoteCatalogProvider } from "./firebase/RemoteCatalog";
 import { CustomerProvider, useCustomer } from "./customerStore";
 import { PricingProvider } from "./pricingStore";
+import { WholesaleProvider } from "./wholesaleStore";
 
 // ===================== routing =====================
 // Simple hash-based routes (no react-router dependency needed):
@@ -193,6 +194,7 @@ export default function App() {
          <CustomerProvider>
           <RemoteInventoryProvider>
           <RemoteCatalogProvider>
+          <WholesaleProvider>
           <PhotoStoreProvider>
             <OrdersProvider>
               <CartProvider>
@@ -202,6 +204,7 @@ export default function App() {
               </CartProvider>
             </OrdersProvider>
           </PhotoStoreProvider>
+          </WholesaleProvider>
           </RemoteCatalogProvider>
           </RemoteInventoryProvider>
          </CustomerProvider>

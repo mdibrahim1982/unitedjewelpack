@@ -2,6 +2,7 @@ import { isMobileDevice } from "../device";
 import { buildBillCaption } from "../cartShare";
 import { useEffect, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
+import { useWholesale } from "../wholesaleStore";
 import { usePricing } from "../pricingStore";
 import {
   whatsappDispatchLink,
@@ -29,6 +30,10 @@ import OrderCard, {
 export default function AdminDispatch() {
   const { t, lang } = useLanguage();
   const { unitPriceOf } = usePricing();
+  const { wholesaleOf } = useWholesale();
+  // which price list each order's bill uses: "retail" (default) or "wholesale"
+  const [priceLists, setPriceLists] = useState({});
+  const listOf = (order) => priceLists[order.id] || "retail";
   const { orders, approvedOrders, confirmDispatch, cancelOrder } = useOrders();
   const { publicFolders } = usePhotoStore();
   const { physicalOf, reservedOf, availableOf } = useStockLookup();
@@ -212,7 +217,13 @@ export default function AdminDispatch() {
     const folderOf = (id) => publicFolders.find((f) => f.id === id);
     const photoOf = (folderId, photoId) =>
       folderOf(folderId)?.photos.find((p) => String(p.id) === String(photoId));
+    const wholesale = listOf(order) === "wholesale";
     const priceOf = (key, folderId, photoId) => {
+      if (wholesale) {
+        const w = wholesaleOf(folderId, photoId);
+        if (w !== null) return w;
+        // no wholesale price for this product yet: fall through to its retail rate
+      }
       const item = (order.items || []).find((it) => it.key === key);
       const own = Number(item?.unitPrice);
       if (Number.isFinite(own) && own > 0) return own; // the rate quoted when ordered
@@ -229,6 +240,14 @@ export default function AdminDispatch() {
       folderName: translateFolderName(lang, row.folderId, folderOf(row.folderId)?.name || row.folderId),
     }));
     return sentRows;
+  }
+
+  // Wholesale chosen, but some products being sent have no wholesale price yet.
+  function missingWholesale(order, r) {
+    if (listOf(order) !== "wholesale") return [];
+    return buildSentRows(order, r)
+      .filter((row) => row.pieces > 0 && wholesaleOf(row.folderId, row.photoId) === null)
+      .map((row) => row.caption || row.key);
   }
 
   // The bill's figures (shared by the PDF, the picture and the preview).
@@ -669,6 +688,26 @@ export default function AdminDispatch() {
                 }}
                 afterLines={
                   <div className="dispatch-extras">
+                    <div className="dispatch-pricelist" role="radiogroup" aria-label={t("priceListLabel")} data-testid="pricelist">
+                      <strong>{t("priceListLabel")}:</strong>
+                      {["retail", "wholesale"].map((kind) => (
+                        <label key={kind}>
+                          <input
+                            type="radio"
+                            name={`pl-${order.id}`}
+                            value={kind}
+                            checked={listOf(order) === kind}
+                            onChange={() => setPriceLists((prev) => ({ ...prev, [order.id]: kind }))}
+                          />
+                          {t(kind === "retail" ? "priceListRetail" : "priceListWholesale")}
+                        </label>
+                      ))}
+                      {missingWholesale(order, r).length > 0 && (
+                        <p className="dispatch-pricelist-warn" data-testid="pricelist-missing">
+                          {t("priceListMissing", { names: missingWholesale(order, r).join(", ") })}
+                        </p>
+                      )}
+                    </div>
                     <div className="dispatch-balance">
                       <label htmlFor={`bal-${order.id}`}>{t("oldBalanceLabel")}</label>
                       <input
