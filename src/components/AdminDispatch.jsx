@@ -686,28 +686,30 @@ export default function AdminDispatch() {
                     </div>
                   );
                 }}
+                beforeLines={
+            <div className="dispatch-pricelist" role="radiogroup" aria-label={t("priceListLabel")} data-testid="pricelist">
+              <strong>{t("priceListLabel")}:</strong>
+              {["retail", "wholesale"].map((kind) => (
+                <label key={kind}>
+                  <input
+                    type="radio"
+                    name={`pl-${order.id}`}
+                    value={kind}
+                    checked={listOf(order) === kind}
+                    onChange={() => setPriceLists((prev) => ({ ...prev, [order.id]: kind }))}
+                  />
+                  {t(kind === "retail" ? "priceListRetail" : "priceListWholesale")}
+                </label>
+              ))}
+              {missingWholesale(order, r).length > 0 && (
+                <p className="dispatch-pricelist-warn" data-testid="pricelist-missing">
+                  {t("priceListMissing", { names: missingWholesale(order, r).join(", ") })}
+                </p>
+              )}
+            </div>
+                }
                 afterLines={
                   <div className="dispatch-extras">
-                    <div className="dispatch-pricelist" role="radiogroup" aria-label={t("priceListLabel")} data-testid="pricelist">
-                      <strong>{t("priceListLabel")}:</strong>
-                      {["retail", "wholesale"].map((kind) => (
-                        <label key={kind}>
-                          <input
-                            type="radio"
-                            name={`pl-${order.id}`}
-                            value={kind}
-                            checked={listOf(order) === kind}
-                            onChange={() => setPriceLists((prev) => ({ ...prev, [order.id]: kind }))}
-                          />
-                          {t(kind === "retail" ? "priceListRetail" : "priceListWholesale")}
-                        </label>
-                      ))}
-                      {missingWholesale(order, r).length > 0 && (
-                        <p className="dispatch-pricelist-warn" data-testid="pricelist-missing">
-                          {t("priceListMissing", { names: missingWholesale(order, r).join(", ") })}
-                        </p>
-                      )}
-                    </div>
                     <div className="dispatch-balance">
                       <label htmlFor={`bal-${order.id}`}>{t("oldBalanceLabel")}</label>
                       <input

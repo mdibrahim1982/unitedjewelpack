@@ -72,7 +72,7 @@ export function describeOrderError(t, result, captionOf) {
 // One order: who/where/when, then its lines. `lineExtra(line)` lets a
 // screen add per-line content (availability hint, dispatch input);
 // `children` is the action row.
-export default function OrderCard({ order, lineExtra, lineClass, afterLines, children }) {
+export default function OrderCard({ order, lineExtra, lineClass, beforeLines, afterLines, children }) {
   const { t } = useLanguage();
   const qtyText = useQtyText();
 
@@ -102,6 +102,8 @@ export default function OrderCard({ order, lineExtra, lineClass, afterLines, chi
           {t("orderStatus_" + order.status)}
         </span>
       </header>
+
+      {beforeLines}
 
       <ul className="order-lines">
         {order.lines.map((l) => (
