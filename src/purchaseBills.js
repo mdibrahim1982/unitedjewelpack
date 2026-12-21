@@ -214,3 +214,34 @@ export function parseBillText(text) {
   }
   return { billDate, billNo, rows };
 }
+
+// The text a person pastes (for example the split-up lines Claude gives for a handwritten bill):
+//   Bill No: 426            ← optional header lines
+//   Date: 19/12/2026
+//   N. Inox 1X4 Red | 3 | 11.50 | 4968
+//   Total: 66054
+// → { billNo, billDate, total, rows }
+export function parsePastedBill(text) {
+  let billNo = "";
+  let billDate = "";
+  let total = "";
+  const rest = [];
+  for (const raw of String(text ?? "").split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    if (!/[|\t]/.test(line)) {
+      let m = line.match(/^(?:(?:bill|invoice|inv)\s*(?:no|number|#)?|no)\.?\s*[:=\-]?\s*([A-Za-z0-9][A-Za-z0-9\/\-]*)$/i);
+      if (m && /\d/.test(m[1])) { billNo = m[1]; continue; }
+      m = line.match(/^(?:bill\s*)?date\s*[:=\-]?\s*(\d{1,4})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{1,4})$/i);
+      if (m) {
+        const iso = Number(m[1]) > 31 ? isoDate(m[3], m[2], m[1]) : isoDate(m[1], m[2], m[3]);
+        if (iso) { billDate = iso; continue; }
+      }
+      m = line.match(/^(?:grand\s*)?total(?:\s*amount)?\s*[:=\-]\s*[₹\s]*([\d.,]+)$/i);
+      if (m && toNum(m[1]) > 0) { total = String(toNum(m[1])); continue; }
+      if (/^(?:m\/s|supplier|party|customer|bill from)\b/i.test(line)) continue;
+    }
+    rest.push(line);
+  }
+  return { billNo, billDate, total, rows: parsePastedRows(rest.join("\n")) };
+}

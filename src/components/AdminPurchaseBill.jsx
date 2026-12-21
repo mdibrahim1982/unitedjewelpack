@@ -8,7 +8,7 @@ import { computePrices } from "../priceFormula";
 import { readFormula } from "./AdminPricing";
 import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
-  parsePastedRows, parseBillText, billId, parseNumber, normName,
+  parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -114,15 +114,30 @@ export default function AdminPurchaseBill() {
   }
   const removeRow = (id) => setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : [newRow()]));
 
-  function addPasted() {
-    const parsed = parsePastedRows(pasteText);
-    if (parsed.length === 0) return;
+  // text = the pasted split-up bill: optional "Bill No:/Date:/Total:" lines + one item per line
+  function addFromText(text) {
+    const parsed = parsePastedBill(text);
+    if (parsed.billNo) setBillNo(parsed.billNo);
+    if (parsed.billDate) setBillDate(parsed.billDate);
+    if (parsed.total) setPrintedTotal(parsed.total);
+    if (parsed.rows.length === 0) return;
     setRows((prev) => {
       const kept = prev.filter((r) => r.name || r.qty || r.rate || r.amount); // drop the empty starter row
-      return [...kept, ...parsed.map((p) => newRow(p))];
+      return [...kept, ...parsed.rows.map((p) => newRow(p))];
     });
     setPasteText("");
     setMessage(null);
+  }
+  const addPasted = () => addFromText(pasteText);
+  async function loadTextFile(e) {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      addFromText(await f.text());
+    } catch {
+      /* unreadable file: nothing added */
+    }
   }
 
   // New items made from the bill: name + price from the bill rate, using the Prices-tab formula
@@ -262,6 +277,21 @@ export default function AdminPurchaseBill() {
         </div>
 
         <div className="pb-form">
+          <section className="pb-paste" data-testid="pb-paste-box">
+            <h4 className="serif pb-paste-title">{t("pb_pasteTitle")}</h4>
+            <p className="pb-hint">{t("pb_pasteHint")}</p>
+            <textarea className="field-input" rows={6} value={pasteText} data-testid="pb-paste" onChange={(e) => setPasteText(e.target.value)} />
+            <div className="pb-paste-actions">
+              <button type="button" className="btn btn-solid btn-sm" data-testid="pb-paste-add" onClick={addPasted}>
+                {t("pb_pasteAdd")}
+              </button>
+              <label className="btn btn-ghost btn-sm pb-upload">
+                📄 {t("pb_textFile")}
+                <input type="file" accept=".txt,.csv,text/plain,text/csv" data-testid="pb-textfile" onChange={loadTextFile} hidden />
+              </label>
+            </div>
+          </section>
+
           <div className="pb-head">
             <label className="pb-field">
               <span>{t("pb_date")}</span>
@@ -288,14 +318,6 @@ export default function AdminPurchaseBill() {
             </label>
           </div>
 
-          <details className="pb-paste" open>
-            <summary>{t("pb_pasteTitle")}</summary>
-            <p className="pb-hint">{t("pb_pasteHint")}</p>
-            <textarea className="field-input" rows={4} value={pasteText} data-testid="pb-paste" onChange={(e) => setPasteText(e.target.value)} />
-            <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-paste-add" onClick={addPasted}>
-              {t("pb_pasteAdd")}
-            </button>
-          </details>
 
           <datalist id="pb-products">
             {products.map((p) => (

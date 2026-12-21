@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  normName, matchProduct, toPieces, ratePerPiece, rateInfo, expectedAmount, checkRow, sumAmounts, totalMatches, parsePastedRows, parseBillText, ocrNumber, billId, PCS_PER_GR,
+  normName, matchProduct, toPieces, ratePerPiece, rateInfo, expectedAmount, checkRow, sumAmounts, totalMatches, parsePastedRows, parsePastedBill, parseBillText, ocrNumber, billId, PCS_PER_GR,
 } from "../src/purchaseBills.js";
 
 let passed = 0;
@@ -116,5 +116,24 @@ test("lines without enough numbers, totals and headings are not rows", () => {
   assert.deepEqual(r.rows, []);
   assert.equal(r.billNo, "7");
   assert.deepEqual(parseBillText("").rows, []);
+});
+test("pasted bill text: header lines fill bill no, date and total; the rest are rows", () => {
+  const r = parsePastedBill(`M/s TVL
+Bill No: 426
+Date: 19/12/2026
+N. Inox 1X4 Red | 3 | 11.50 | 4968
+Zero Fitting | 43 | 40 | 1720
+Total: 66,054`);
+  assert.equal(r.billNo, "426");
+  assert.equal(r.billDate, "2026-12-19");
+  assert.equal(r.total, "66054");
+  assert.deepEqual(r.rows, [
+    { name: "N. Inox 1X4 Red", qty: "3", rate: "11.5", amount: "4968" },
+    { name: "Zero Fitting", qty: "43", rate: "40", amount: "1720" },
+  ]);
+  assert.equal(parsePastedBill("No. 7\nDate 2026-12-05").billNo, "7");
+  assert.equal(parsePastedBill("Date 2026-12-05").billDate, "2026-12-05");
+  assert.deepEqual(parsePastedBill("Date Box | 2 | 5 | 1440").rows, [{ name: "Date Box", qty: "2", rate: "5", amount: "1440" }]);
+  assert.deepEqual(parsePastedBill("").rows, []);
 });
 console.log(`\n${passed} passed`);

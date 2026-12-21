@@ -687,7 +687,6 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-billno").fill("INV-3"); await pbl("pb-qtyunit").selectOption("gr");
   await pbl("pb-name").first().fill("Magenta Diamond Box"); await pbl("pb-qty").first().fill("1"); await pbl("pb-rate").first().fill("4"); await pbl("pb-amount").first().fill("576");
   check("a rate different from the saved base price shows a warning (not an error)", (await pbl("pb-warning").count()) === 1 && await pbl("pb-apply").isEnabled());
-  await pbl("pb-paste-add").evaluate((e) => e.closest("details").open = true);
   await pbl("pb-paste").fill("Emerald Diamond Box\t1\t4\t600");
   await pbl("pb-paste-add").click(); await page.waitForTimeout(100);
   check("pasted rows are added", (await pbl("pb-row").count()) === 2 && (await pbl("pb-name").nth(1).inputValue()) === "Emerald Diamond Box");
@@ -734,10 +733,9 @@ const check = (name, ok, extra = "") => {
   await role("admin"); await go("admin"); await page.locator(".admin-view-tab", { hasText: "Inventory" }).click(); await page.waitForTimeout(200);
   await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(200);
   const TVL = "N. Inox 1X4 Red | 3 | 11.50 | 4968\nN. Inox 1X4 Sandal | 3 | 11.50 | 4968\nN. Inox 1X4 Pink | 3 | 12 | 5184\nN. Inox 1X4 Cream | 3 | 18 | 7776\nN. Inox 1X4 Blue | 3 | 12 | 5184\nFlower Nasia Cream | 10 | 200 | 2000\nFlower Zero Blue | 10 | 320 | 3200\nFlower Zero Green | 10 | 320 | 3200\nFlower Zero Cream | 10 | 350 | 3500\nFlower Zero Pink | 10 | 320 | 3200\nFlower Zero Beet | 10 | 250 | 2500\nJazz Kamal Red | 5 | 4.95 | 3564\nZero Fitting | 43 | 40 | 1720\nInox 1X4 Fitting | 15 | 250 | 3750\nJazz Kamal Sandal | 5 | 4.95 | 3564\nArya Kamal Sandal | 5 | 5.40 | 3888\nArya Kamal Red | 5 | 5.40 | 3888";
-  await pbl("pb-billno").fill("426"); await pbl("pb-date").fill("2026-12-19");
-  await pbl("pb-paste").fill(TVL); await pbl("pb-paste-add").click(); await page.waitForTimeout(200);
+  await pbl("pb-textfile").setInputFiles({ name: "bill426.txt", mimeType: "text/plain", buffer: Buffer.from("M/s TVL\nBill No: 426\nDate: 19/12/2026\n" + TVL + "\nTotal: 66054\n") }); await page.waitForTimeout(300);
+  check("a .txt file with the split-up text fills bill no., date and total too", (await pbl("pb-billno").inputValue()) === "426" && (await pbl("pb-date").inputValue()) === "2026-12-19" && (await pbl("pb-printed").inputValue()) === "66054");
   check("pasting the 17 split-up lines creates 17 rows", (await pbl("pb-row").count()) === 17 && (await pbl("pb-name").first().inputValue()) === "N. Inox 1X4 Red" && (await pbl("pb-qty").first().inputValue()) === "3" && (await pbl("pb-rate").first().inputValue()) === "11.5" && (await pbl("pb-amount").first().inputValue()) === "4968");
-  await pbl("pb-printed").fill("66054");
   check("nothing is applied until the items are matched", await pbl("pb-apply").isDisabled() && (await pbl("pb-make-all-new").count()) === 1);
   await pbl("pb-make-all-new").click(); await page.waitForTimeout(150);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbl("pb-new").count()) === 17 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());

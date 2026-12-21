@@ -1523,7 +1523,7 @@ header.site.banner::after{ display:none; }
 .pb-history{ margin:0; padding-left:18px; font-size:.9rem; }
 @media (max-width:760px){
   .pb-layout{ grid-template-columns:1fr; }
-  .pb-preview{ position:static; }
+  .pb-preview{ position:static; order:2; }
   .pb-image, .pb-pdf{ max-height:40vh; height:auto; }
   .pb-pdf{ height:40vh; }
 }
@@ -1532,3 +1532,7 @@ header.site.banner::after{ display:none; }
 .pb-ocr-text{ max-height:200px; overflow:auto; font-size:.78rem; background:#faf5f5; border:1px solid #eadada; border-radius:8px; padding:8px; white-space:pre-wrap; width:100%; box-sizing:border-box; }
 .pb-basis{ margin:4px 0 0; }
 .pb-newbtn{ align-self:flex-start; }
+.pb-paste{ border:1px dashed #d9b8b8; border-radius:12px; padding:10px; margin:0 0 12px; background:#fffafa; }
+.pb-paste-title{ margin:0 0 4px; color:#7a1219; }
+.pb-paste textarea{ width:100%; margin:6px 0; box-sizing:border-box; }
+.pb-paste-actions{ display:flex; gap:8px; flex-wrap:wrap; }
