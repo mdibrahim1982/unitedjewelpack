@@ -213,11 +213,11 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(700);
   check("retail price (from the base price) is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 10, JSON.stringify(await doc("inventory/ring-boxes:1")));
   const whDoc = await doc("wholesalePrices/ring-boxes:1");
-  check("wholesale price and base price go to wholesalePrices/<folder:photo>, not to inventory", whDoc && whDoc.price === 8 && whDoc.base === 3.75 && (await doc("inventory/ring-boxes:1")).wholesale === undefined && (await doc("inventory/ring-boxes:1")).base === undefined, JSON.stringify(whDoc));
+  check("wholesale price and base price go to wholesalePrices/<folder:photo>, not to inventory", whDoc && whDoc.price === 7.8 && whDoc.base === 3.75 && (await doc("inventory/ring-boxes:1")).wholesale === undefined && (await doc("inventory/ring-boxes:1")).base === undefined, JSON.stringify(whDoc));
   check("the other product is untouched", (await doc("wholesalePrices/ring-boxes:2")) === undefined && (await doc("inventory/ring-boxes:2")).price !== 10);
   await page.reload(); await page.waitForTimeout(700);
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
-  check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
+  check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹7\.8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
   await page.evaluate(() => { sessionStorage.clear(); });
 
   console.log("\n9. Migration: this browser's old data → Firestore, once");

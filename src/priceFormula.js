@@ -6,7 +6,8 @@
 //   + profit margin          (retail 60 %, wholesale 25 %)
 //   ÷ pieces per set         → price per piece
 //
-// Example: cost 3.75 → retail 9.9756 (₹10), wholesale 7.7934 (₹8).
+// Example: cost 3.75 → retail 9.9756 (₹10.00), wholesale 7.7934 (₹7.80).
+// "Rounded" figures go UP to the next 5 paise.
 
 export const FORMULA_DEFAULTS = {
   pcsPerSet: 144,
@@ -16,6 +17,15 @@ export const FORMULA_DEFAULTS = {
   retailMarginPct: 60,
   wholesaleMarginPct: 25,
 };
+
+// Round UP to the next 5 paise: 12.97 → 13.00, 10.03 → 10.05, 10.06 → 10.10, 10.13 → 10.15,
+// 10.16 → 10.20. A figure already on a 5-paise step (10.05, 10.10…) is left as it is.
+export function roundUpToFivePaise(x) {
+  const n = Number(x);
+  if (!Number.isFinite(n)) return n;
+  const paise = Math.round(n * 10000) / 100; // clean float dust, keep 2 decimals of paise
+  return Math.round((Math.ceil(paise / 5 - 1e-9) * 5)) / 100;
+}
 
 const num = (v) => (v === "" || v === null || v === undefined ? NaN : Number(v));
 
@@ -51,7 +61,7 @@ export function computePrices(input = {}) {
     ok: true,
     retail,
     wholesale,
-    retailRounded: Math.round(retail),
-    wholesaleRounded: Math.round(wholesale),
+    retailRounded: roundUpToFivePaise(retail),
+    wholesaleRounded: roundUpToFivePaise(wholesale),
   };
 }
