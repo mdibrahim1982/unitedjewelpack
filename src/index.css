@@ -1434,7 +1434,7 @@ header.site.banner::after{ display:none; }
 .bill-preview-img{ width:100%; height:auto; border:1px solid #e5e7eb; border-radius:6px; display:block; }
 
 /* Prices tab (retail + wholesale form) */
-.admin-pricing{ max-width:900px; margin:0 auto; padding:8px 0 24px; }
+.admin-pricing{ max-width:900px; margin:0 auto; padding:8px 20px 24px; }
 .admin-pricing-title{ margin:4px 0 6px; }
 .admin-pricing-intro{ color:#555; font-size:.92rem; margin:0 0 14px; }
 .admin-pricing-form{ display:flex; flex-direction:column; gap:10px; }

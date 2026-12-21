@@ -209,12 +209,12 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]").check();
-  await page.fill('[data-testid="pr-retail"]', "11"); await page.fill('[data-testid="pr-wholesale"]', "8");
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(700);
-  check("retail price is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 11, JSON.stringify(await doc("inventory/ring-boxes:1")));
+  check("retail price (from the base price) is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 10, JSON.stringify(await doc("inventory/ring-boxes:1")));
   const whDoc = await doc("wholesalePrices/ring-boxes:1");
-  check("wholesale price is written to wholesalePrices/<folder:photo>, not to inventory", whDoc && whDoc.price === 8 && (await doc("inventory/ring-boxes:1")).wholesale === undefined, JSON.stringify(whDoc));
-  check("the other product is untouched", (await doc("wholesalePrices/ring-boxes:2")) === undefined && (await doc("inventory/ring-boxes:2")).price !== 11);
+  check("wholesale price and base price go to wholesalePrices/<folder:photo>, not to inventory", whDoc && whDoc.price === 8 && whDoc.base === 3.75 && (await doc("inventory/ring-boxes:1")).wholesale === undefined && (await doc("inventory/ring-boxes:1")).base === undefined, JSON.stringify(whDoc));
+  check("the other product is untouched", (await doc("wholesalePrices/ring-boxes:2")) === undefined && (await doc("inventory/ring-boxes:2")).price !== 10);
   await page.reload(); await page.waitForTimeout(700);
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
   check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));

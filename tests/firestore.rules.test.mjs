@@ -133,7 +133,8 @@ await test("a public folder can't be written into the backup collection, nor the
 await test("wholesale prices: an admin can write and read them", async () => {
   await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, updatedAt: "t" }));
   await assertSucceeds(getDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1")));
-  await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: null, updatedAt: "t" })); // clearing
+  await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, base: 3.75, updatedAt: "t" })); // with its base price
+  await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: null, base: null, updatedAt: "t" })); // clearing
 });
 await test("wholesale prices: customers, sales reps and signed-out visitors can NOT read or write them", async () => {
   await assertFails(getDoc(doc(asCustomer(), "wholesalePrices/ring-boxes:1")));
@@ -147,6 +148,8 @@ await test("wholesale prices: rejects a zero, negative, text or extra-field valu
   await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 0, updatedAt: "t" }));
   await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: -3, updatedAt: "t" }));
   await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: "8", updatedAt: "t" }));
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 8, base: 0, updatedAt: "t" }));
+  await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 8, base: "3", updatedAt: "t" }));
   await assertFails(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:2"), { price: 8, updatedAt: "t", note: "x" }));
 });
 

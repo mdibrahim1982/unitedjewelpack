@@ -1,20 +1,33 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { usePricing, parsePrice, formatMoney } from "../pricingStore";
 import { useWholesale } from "../wholesaleStore";
 import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
 
-// One form to set BOTH prices (₹ per piece) for many products at once.
+// One form to price many products at once. The admin types only the BASE (cost) price per
+// piece; the form works out both prices with the margin formula (priceFormula.js):
 //   Retail    → the product's normal price (what customers / sales reps see and order at)
 //   Wholesale → a private price, picked on the Dispatch tab when the bill is made
-// Pick a folder, tick the products (the folder's backup copies are listed too) and apply.
-// An empty box means "leave that price as it is", so retail can be set without touching wholesale.
+// The two worked-out boxes can still be changed by hand before saving. Pick a folder, tick the
+// products (the folder's backup copies are listed too) and apply. An empty box means "leave that
+// price as it is".
+const FORMULA_KEY = "ujp_price_formula_v1";
+function readFormula() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(FORMULA_KEY) || "null");
+    if (saved && typeof saved === "object") return { ...FORMULA_DEFAULTS, ...saved };
+  } catch {
+    /* ignore */
+  }
+  return { ...FORMULA_DEFAULTS };
+}
+
 export default function AdminPricing() {
   const { t, lang } = useLanguage();
   const { folders, publicFolders, updatePrice } = usePhotoStore();
   const { unitPriceOf, hasOwnPrice } = usePricing();
-  const { wholesaleOf, setWholesaleMany } = useWholesale();
+  const { wholesaleOf, baseOf, setWholesaleMany } = useWholesale();
 
   const [folderId, setFolderId] = useState(publicFolders[0]?.id || "");
   const [includeBackup, setIncludeBackup] = useState(true);
@@ -25,10 +38,19 @@ export default function AdminPricing() {
   const [message, setMessage] = useState(null); // { type, text }
   const [busy, setBusy] = useState(false);
 
-  // calculator
-  const [calc, setCalc] = useState({ cost: "", ...FORMULA_DEFAULTS });
+  // base price → both prices, by the formula
+  const [base, setBase] = useState("");
+  const [formula, setFormula] = useState(readFormula);
   const [roundIt, setRoundIt] = useState(true);
-  const result = useMemo(() => computePrices(calc), [calc]);
+  const result = useMemo(() => computePrices({ ...formula, cost: base }), [formula, base]);
+
+  // whenever the base price (or the formula) changes, the two price boxes are filled in
+  useEffect(() => {
+    if (!result.ok) return;
+    const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
+    setRetail(fmt(result.retailRounded, result.retail));
+    setWholesale(fmt(result.wholesaleRounded, result.wholesale));
+  }, [result, roundIt]);
 
   const folder = folders.find((f) => f.id === folderId);
   const backup = folders.find((f) => f.id === `backup-${folderId}`);
@@ -60,28 +82,31 @@ export default function AdminPricing() {
   }
   const clearSelection = () => setSelected({});
 
-  function setCalcField(name, value) {
-    setCalc((c) => ({ ...c, [name]: value }));
-  }
-  function useCalculated() {
-    if (!result.ok) return;
-    const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
-    setRetail(fmt(result.retailRounded, result.retail));
-    setWholesale(fmt(result.wholesaleRounded, result.wholesale));
-    setMessage(null);
+  function setFormulaField(name, value) {
+    setFormula((f) => {
+      const next = { ...f, [name]: value };
+      try {
+        localStorage.setItem(FORMULA_KEY, JSON.stringify(next));
+      } catch {
+        /* ignore */
+      }
+      return next;
+    });
   }
 
   const retailText = retail.trim();
   const wholesaleText = wholesale.trim();
   const retailNum = retailText === "" ? null : parsePrice(retailText);
   const wholesaleNum = wholesaleText === "" ? null : parsePrice(wholesaleText);
+  const baseText = base.trim();
+  const baseNum = baseText === "" ? null : parsePrice(baseText);
   const wholesaleAboveRetail = retailNum !== null && wholesaleNum !== null && wholesaleNum > retailNum;
 
   async function apply(e) {
     e.preventDefault();
     if (busy) return;
-    if (retailText === "" && wholesaleText === "") return setMessage({ type: "error", text: t("pr_errEmpty") });
-    if ((retailText !== "" && retailNum === null) || (wholesaleText !== "" && wholesaleNum === null)) {
+    if (baseText === "" && retailText === "" && wholesaleText === "") return setMessage({ type: "error", text: t("pr_errEmpty") });
+    if ((baseText !== "" && baseNum === null) || (retailText !== "" && retailNum === null) || (wholesaleText !== "" && wholesaleNum === null)) {
       return setMessage({ type: "error", text: t("pr_errPrice") });
     }
     if (picked.length === 0) return setMessage({ type: "error", text: t("pr_errNone") });
@@ -89,8 +114,15 @@ export default function AdminPricing() {
     try {
       if (retailNum !== null) picked.forEach((r) => updatePrice(r.folderId, r.photo.id, retailNum));
       let ok = true;
-      if (wholesaleNum !== null) {
-        const res = await setWholesaleMany(picked.map((r) => ({ folderId: r.folderId, photoId: r.photo.id, price: wholesaleNum })));
+      if (wholesaleNum !== null || baseNum !== null) {
+        const res = await setWholesaleMany(
+          picked.map((r) => ({
+            folderId: r.folderId,
+            photoId: r.photo.id,
+            ...(wholesaleNum !== null ? { price: wholesaleNum } : {}),
+            ...(baseNum !== null ? { base: baseNum } : {}),
+          }))
+        );
         ok = !!(res && res.ok);
       }
       setMessage(
@@ -111,16 +143,10 @@ export default function AdminPricing() {
     }
   }
 
-  const calcInput = (name, label, props = {}) => (
+  const formulaInput = (name, label) => (
     <label className="pr-calc-field">
       <span>{label}</span>
-      <input
-        className="field-input"
-        inputMode="decimal"
-        value={calc[name]}
-        onChange={(e) => setCalcField(name, e.target.value)}
-        {...props}
-      />
+      <input className="field-input" inputMode="decimal" value={formula[name]} onChange={(e) => setFormulaField(name, e.target.value)} />
     </label>
   );
 
@@ -147,6 +173,12 @@ export default function AdminPricing() {
           </label>
         </div>
 
+        <label className="pr-field pr-base">
+          <span>{t("pr_base")}</span>
+          <input className="field-input" inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="3.75" data-testid="pr-base" />
+        </label>
+        <p className="pr-hint">{t("pr_baseHint")}</p>
+
         <div className="pr-row">
           <label className="pr-field">
             <span>{t("pr_retail")}</span>
@@ -161,36 +193,24 @@ export default function AdminPricing() {
         {wholesaleAboveRetail && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
 
         <details className="pr-calc">
-          <summary>{t("pr_calcTitle")}</summary>
+          <summary>{t("pr_formulaTitle")}</summary>
+          <p className="pr-hint">{t("pr_formulaHint")}</p>
           <div className="pr-calc-grid">
-            {calcInput("cost", t("pr_cost"), { placeholder: "3.75", "data-testid": "pr-cost" })}
-            {calcInput("pcsPerSet", t("pr_pcs"))}
-            {calcInput("taxPct", t("pr_tax"))}
-            {calcInput("printQty", t("pr_printQty"))}
-            {calcInput("printRate", t("pr_printRate"))}
-            {calcInput("retailMarginPct", t("pr_retailMargin"))}
-            {calcInput("wholesaleMarginPct", t("pr_wholesaleMargin"))}
+            {formulaInput("pcsPerSet", t("pr_pcs"))}
+            {formulaInput("taxPct", t("pr_tax"))}
+            {formulaInput("printQty", t("pr_printQty"))}
+            {formulaInput("printRate", t("pr_printRate"))}
+            {formulaInput("retailMarginPct", t("pr_retailMargin"))}
+            {formulaInput("wholesaleMarginPct", t("pr_wholesaleMargin"))}
           </div>
           <label className="pr-check">
             <input type="checkbox" checked={roundIt} onChange={(e) => setRoundIt(e.target.checked)} />
             <span>{t("pr_round")}</span>
           </label>
-          {result.ok ? (
-            <div className="pr-calc-result" data-testid="pr-calc-result">
-              <div>
-                {t("pr_resultRetail")}: <strong>{roundIt ? formatMoney(result.retailRounded) : formatMoney(Math.round(result.retail * 100) / 100)}</strong>{" "}
-                <small>({result.retail})</small>
-              </div>
-              <div>
-                {t("pr_resultWholesale")}: <strong>{roundIt ? formatMoney(result.wholesaleRounded) : formatMoney(Math.round(result.wholesale * 100) / 100)}</strong>{" "}
-                <small>({result.wholesale})</small>
-              </div>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={useCalculated} data-testid="pr-use-calc">
-                {t("pr_useThese")}
-              </button>
-            </div>
-          ) : (
-            <p className="pr-hint">{t("pr_calcNeedCost")}</p>
+          {result.ok && (
+            <p className="pr-hint" data-testid="pr-calc-exact">
+              {t("pr_exact", { retail: result.retail, wholesale: result.wholesale })}
+            </p>
           )}
         </details>
 
@@ -211,6 +231,7 @@ export default function AdminPricing() {
                 <th />
                 <th />
                 <th>{t("pr_colProduct")}</th>
+                <th>{t("pr_colBase")}</th>
                 <th>{t("pr_colRetail")}</th>
                 <th>{t("pr_colWholesale")}</th>
               </tr>
@@ -219,6 +240,7 @@ export default function AdminPricing() {
               {rows.map((r) => {
                 const k = keyOf(r);
                 const w = wholesaleOf(r.folderId, r.photo.id);
+                const bs = baseOf(r.folderId, r.photo.id);
                 return (
                   <tr key={k} className={selected[k] ? "pr-row-on" : ""} data-testid="pr-item">
                     <td>
@@ -228,6 +250,7 @@ export default function AdminPricing() {
                     <td>
                       {r.photo.caption || "—"} {r.backup && <span className="pr-badge">{t("pr_backup")}</span>}
                     </td>
+                    <td data-testid="pr-base-cell">{bs !== null ? formatMoney(bs) : <span className="pr-none">—</span>}</td>
                     <td>{hasOwnPrice(r.photo) ? formatMoney(unitPriceOf(r.photo)) : <span className="pr-none">{t("pr_notSet")}</span>}</td>
                     <td>{w !== null ? formatMoney(w) : <span className="pr-none">{t("pr_notSet")}</span>}</td>
                   </tr>
@@ -235,7 +258,7 @@ export default function AdminPricing() {
               })}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="pr-none">{t("pr_noProducts")}</td>
+                  <td colSpan={6} className="pr-none">{t("pr_noProducts")}</td>
                 </tr>
               )}
             </tbody>
