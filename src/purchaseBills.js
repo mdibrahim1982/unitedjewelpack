@@ -1,9 +1,12 @@
 // Supplier purchase bills → stock. Pure helpers (no React, no Firebase) so the rules are
 // testable. A bill row is { name, qty, rate, amount }; the bill header has a unit for the
-// Qty column (GR = 150 pieces, or plain pieces) and for the Rate column (per piece, or per GR).
-// Rate on the bill is the BASE (cost) price.
+// Qty column (GR = 144 pieces on the supplier's bill, or plain pieces).
+// The Rate on the bill is the BASE (cost) price, and it is read like this:
+//     rate up to ₹20  → it is already the price of ONE PIECE
+//     rate above ₹20  → it is the price of one GR, so piece price = rate ÷ 144
 
-export const PCS_PER_GR = 150; // same as PCS_PER_UNIT in pricingStore
+export const PCS_PER_GR = 144; // the supplier's gross (not the 150-piece ordering pack)
+export const RATE_PER_GR_ABOVE = 20;
 
 const toNum = (v) => {
   if (v === null || v === undefined) return NaN;
@@ -49,19 +52,25 @@ export function toPieces(qty, qtyUnit) {
   return Math.round(qtyUnit === "pc" ? q : q * PCS_PER_GR);
 }
 
-// rate on the bill → rupees per piece (the base price)
-export function ratePerPiece(rate, rateUnit) {
+// Rate on the bill → { basis: "pc" | "gr", perPiece } (perPiece is exact, not rounded)
+export function rateInfo(rate) {
   const r = toNum(rate);
   if (!(r > 0)) return null;
-  return Math.round((rateUnit === "gr" ? r / PCS_PER_GR : r) * 10000) / 10000;
+  return r > RATE_PER_GR_ABOVE ? { basis: "gr", perPiece: r / PCS_PER_GR } : { basis: "pc", perPiece: r };
+}
+
+// rupees per piece (the base price), to 4 decimals
+export function ratePerPiece(rate) {
+  const info = rateInfo(rate);
+  return info ? Math.round(info.perPiece * 10000) / 10000 : null;
 }
 
 // What qty × rate should come to, in rupees.
-export function expectedAmount(qty, qtyUnit, rate, rateUnit) {
+export function expectedAmount(qty, qtyUnit, rate) {
   const pieces = toPieces(qty, qtyUnit);
-  const perPc = ratePerPiece(rate, rateUnit);
-  if (!pieces || perPc === null) return null;
-  return Math.round(pieces * perPc * 100) / 100;
+  const info = rateInfo(rate);
+  if (!pieces || !info) return null;
+  return Math.round(pieces * info.perPiece * 100) / 100;
 }
 
 const tolerance = (amount) => Math.max(1, Math.abs(amount) * 0.005);
@@ -69,7 +78,7 @@ const tolerance = (amount) => Math.max(1, Math.abs(amount) * 0.005);
 // Issues for one row. "errors" stop the bill being applied; "warnings" don't.
 //   errors  : qty | rate | amount | amount_mismatch
 //   warnings: base_differs
-export function checkRow({ qty, rate, amount }, { qtyUnit = "gr", rateUnit = "pc", currentBase = null } = {}) {
+export function checkRow({ qty, rate, amount }, { qtyUnit = "gr", currentBase = null } = {}) {
   const errors = [];
   const warnings = [];
   if (!(toNum(qty) > 0)) errors.push("qty");
@@ -77,9 +86,9 @@ export function checkRow({ qty, rate, amount }, { qtyUnit = "gr", rateUnit = "pc
   const amt = toNum(amount);
   if (!(amt > 0)) errors.push("amount");
   if (errors.length === 0) {
-    const exp = expectedAmount(qty, qtyUnit, rate, rateUnit);
+    const exp = expectedAmount(qty, qtyUnit, rate);
     if (exp !== null && Math.abs(exp - amt) > tolerance(amt)) errors.push("amount_mismatch");
-    const perPc = ratePerPiece(rate, rateUnit);
+    const perPc = ratePerPiece(rate);
     if (currentBase !== null && perPc !== null && Math.abs(perPc - currentBase) > 0.005) warnings.push("base_differs");
   }
   return { errors, warnings };
@@ -135,4 +144,73 @@ export function billId(billDate, billNo) {
   const no = String(billNo ?? "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(billDate ?? "")) || !no) return null;
   return `${billDate}_${no}`.slice(0, 80);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Text read from a bill picture (OCR) → header + rows. OCR is never perfect, so this is forgiving
+// and the admin always checks the rows against the picture before applying.
+const SKIP_LINE = /\b(sub\s*-?\s*total|grand\s*total|total|gst|cgst|sgst|igst|tax|round\s*off|invoice|bill\s*no|phone|mobile|gstin|address|thank|signature|bank|a\/c|ifsc|particulars|description|hsn)\b/i;
+const UNIT_WORD = /^(gr|grs|gro|gross|pcs|pc|nos|no|set|sets)\.?$/i;
+
+// "l5O" → 150, "3,75" → 3.75, "1,125" → 1125, "₹6,750.00" → 6750; null if it isn't a number
+export function ocrNumber(token) {
+  let t = String(token).replace(/[₹]|rs\.?/gi, "").trim();
+  if (!/\d/.test(t)) return null;
+  if (!/^[\dOolI|.,]+$/.test(t)) return null;
+  t = t.replace(/[Oo]/g, "0").replace(/[lI|]/g, "1");
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(t)) t = t.replace(/,/g, "");
+  else if (/^\d+,\d{1,2}$/.test(t)) t = t.replace(",", ".");
+  else t = t.replace(/,/g, "");
+  const n = Number(t);
+  return Number.isFinite(n) ? n : null;
+}
+
+function isoDate(d, m, y) {
+  d = Number(d); m = Number(m); y = Number(y);
+  if (y < 100) y += 2000;
+  if (!(d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2000 && y <= 2100)) return null;
+  const p = (n) => String(n).padStart(2, "0");
+  return `${y}-${p(m)}-${p(d)}`;
+}
+
+// → { billDate: "YYYY-MM-DD" | "", billNo: string, rows: [{ name, qty, rate, amount }] }
+export function parseBillText(text) {
+  const lines = String(text ?? "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let billDate = "";
+  let billNo = "";
+  for (const line of lines) {
+    if (!billDate) {
+      const m = line.match(/\b(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})\b/);
+      if (m) billDate = isoDate(m[1], m[2], m[3]) || "";
+    }
+    if (!billNo) {
+      const m = line.match(/\b(?:bill|invoice|inv)\s*(?:no|number|num|#)?\s*[.:\-#]*\s*([A-Za-z0-9][A-Za-z0-9\/\-]*)/i);
+      if (m && /\d/.test(m[1])) billNo = m[1];
+    }
+  }
+  const rows = [];
+  for (const raw of lines) {
+    if (SKIP_LINE.test(raw)) continue;
+    let tokens = raw.replace(/[|]/g, " ").split(/\s+/).filter(Boolean);
+    if (tokens.length > 1 && /^\d{1,3}[.)]?$/.test(tokens[0]) && /[\p{L}]/u.test(tokens[1])) tokens = tokens.slice(1); // serial no.
+    const nums = [];
+    while (tokens.length > 1 && nums.length < 4) {
+      const last = tokens[tokens.length - 1];
+      if (UNIT_WORD.test(last)) { tokens.pop(); continue; }
+      const n = ocrNumber(last);
+      if (n === null) break;
+      nums.unshift(n);
+      tokens.pop();
+    }
+    const name = tokens.join(" ").replace(/[^\p{L}\p{N}()./&+\- ]+/gu, " ").replace(/\s+/g, " ").trim();
+    if (nums.length < 2 || (name.match(/\p{L}/gu) || []).length < 2) continue;
+    const last3 = nums.slice(-3);
+    rows.push({
+      name,
+      qty: String(last3[0]),
+      rate: String(last3[1]),
+      amount: last3[2] !== undefined ? String(last3[2]) : "",
+    });
+  }
+  return { billDate, billNo, rows };
 }

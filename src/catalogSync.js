@@ -5,7 +5,7 @@
 //   catalog/{folderId}              public folders   — anyone may read, admin writes
 //   catalogBackup/backup-{folderId} backup folders   — ONLY an admin may read or write
 //   each doc: { deletedIds: [...], edits: { [photoId]: caption },
-//               added: [ { id, img, caption, price, stock, hash, fileName, fromFolderId } ],
+//               added: [ { id, img, caption, price, stock, hash, fileName, fromFolderId, noPhoto } ],
 //               updatedAt }
 //
 // Prices and stock are NOT here (they live in `inventory`). Photos uploaded in
@@ -18,7 +18,7 @@ export const isBackupFolderId = (folderId) => String(folderId).startsWith("backu
 export const catalogCollection = (folderId) => (isBackupFolderId(folderId) ? "catalogBackup" : "catalog");
 export const catalogPath = (folderId) => `${catalogCollection(folderId)}/${folderId}`;
 
-const ENTRY_FIELDS = ["id", "img", "caption", "price", "stock", "hash", "fileName", "fromFolderId"];
+const ENTRY_FIELDS = ["id", "img", "caption", "price", "stock", "hash", "fileName", "fromFolderId", "noPhoto"];
 
 export function normalizeCatalog(d) {
   return {

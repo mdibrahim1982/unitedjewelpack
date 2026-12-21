@@ -41,3 +41,17 @@ export async function listPurchaseBills() {
     return [];
   }
 }
+
+// Has this bill id already been applied? (checked before anything new is created)
+export async function isBillApplied(id) {
+  try {
+    if (USE_REMOTE) {
+      const { getBackend } = await import("./firebase/backendFactory.js");
+      const { store } = await getBackend();
+      return !!(await store.get(`purchaseBills/${id}`));
+    }
+    return !!readLocalBills()[id];
+  } catch {
+    return false; // the transaction itself still refuses a duplicate
+  }
+}

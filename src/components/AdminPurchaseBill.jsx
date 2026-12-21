@@ -2,10 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { useWholesale } from "../wholesaleStore";
-import { listPurchaseBills } from "../purchaseBillStore";
+import { listPurchaseBills, isBillApplied } from "../purchaseBillStore";
+import { readBill } from "../billOcr";
+import { computePrices } from "../priceFormula";
+import { readFormula } from "./AdminPricing";
 import {
-  matchProduct, checkRow, toPieces, ratePerPiece, sumAmounts, totalMatches,
-  parsePastedRows, billId, parseNumber,
+  matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
+  parsePastedRows, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -21,17 +24,20 @@ const money = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maxim
 // product, checks the figures, and "Apply to stock" adds the pieces once.
 export default function AdminPurchaseBill() {
   const { t, lang } = useLanguage();
-  const { publicFolders, receivePurchaseBill } = usePhotoStore();
+  const { publicFolders, receivePurchaseBill, addNewItem, updatePrice } = usePhotoStore();
   const { baseOf, setWholesaleMany } = useWholesale();
 
   const [billDate, setBillDate] = useState(todayStr());
   const [billNo, setBillNo] = useState("");
   const [printedTotal, setPrintedTotal] = useState("");
   const [qtyUnit, setQtyUnit] = useState("gr");
-  const [rateUnit, setRateUnit] = useState("pc");
+  const [newFolderId, setNewFolderId] = useState(publicFolders[0]?.id || "");
+  const [ocr, setOcr] = useState({ state: "idle", progress: 0 }); // idle | reading | done | failed
+  const [ocrText, setOcrText] = useState("");
+  const ocrSeq = useRef(0);
   const [saveBase, setSaveBase] = useState(false);
   const nextId = useRef(1);
-  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", ...r });
+  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
   const [pasteText, setPasteText] = useState("");
   const [file, setFile] = useState(null); // { url, type, name }
@@ -70,7 +76,34 @@ export default function AdminPurchaseBill() {
     const f = e.target.files && e.target.files[0];
     e.target.value = "";
     if (!f) return;
-    setFile({ url: URL.createObjectURL(f), type: f.type, name: f.name });
+    setFile({ url: URL.createObjectURL(f), type: f.type, name: f.name, blob: f });
+    runOcr(f);
+  }
+
+  // Reads the bill picture/PDF and adds what it finds as rows. If it can't, the admin types them.
+  async function runOcr(f) {
+    const seq = ++ocrSeq.current;
+    setOcr({ state: "reading", progress: 0 });
+    setMessage(null);
+    try {
+      const { text } = await readBill(f, (p) => seq === ocrSeq.current && setOcr({ state: "reading", progress: p }));
+      if (seq !== ocrSeq.current) return;
+      setOcrText(text);
+      const parsed = parseBillText(text);
+      if (parsed.billDate) setBillDate(parsed.billDate);
+      if (parsed.billNo) setBillNo((cur) => cur || parsed.billNo);
+      if (parsed.rows.length === 0) {
+        setOcr({ state: "failed", progress: 1, reason: "none" });
+        return;
+      }
+      setRows((prev) => {
+        const kept = prev.filter((r) => r.name || r.qty || r.rate || r.amount);
+        return [...kept, ...parsed.rows.map((r) => newRow({ ...r, fromOcr: true }))];
+      });
+      setOcr({ state: "done", progress: 1, count: parsed.rows.length });
+    } catch {
+      if (seq === ocrSeq.current) setOcr({ state: "failed", progress: 0, reason: "error" });
+    }
   }
 
   function setRow(id, patch) {
@@ -90,24 +123,34 @@ export default function AdminPurchaseBill() {
     setMessage(null);
   }
 
+  // New items made from the bill: name + price from the bill rate, using the Prices-tab formula
+  const formula = readFormula();
+  const newItemPrices = (row) => {
+    const base = ratePerPiece(row.rate);
+    if (base === null) return null;
+    const c = computePrices({ cost: base, ...formula });
+    return c.ok ? { base, retail: c.retailRounded, wholesale: c.wholesaleRounded } : { base };
+  };
+  const folderName = (id) => products.find((p) => p.folderId === id)?.folderName || publicFolders.find((f) => f.id === id)?.name || id;
+
   // per row: which product it goes to, and whether its figures are right
   const analysed = rows.map((r) => {
     const m = matchProduct(r.name, products);
     const chosen = r.key ? byKey.get(r.key) : m.status === "exact" ? m.product : null;
     const product = chosen || null;
+    const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolderId;
     const check = checkRow(r, {
       qtyUnit,
-      rateUnit,
       currentBase: product ? baseOf(product.folderId, product.photoId) : null,
     });
-    return { row: r, match: m, product, ...check };
+    return { row: r, match: m, product, isNew, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
   const problems = [];
   if (noNumber) problems.push(t("pb_errBillHead"));
   if (filled.length === 0) problems.push(t("pb_errNoRows"));
-  if (filled.some((a) => !a.product)) problems.push(t("pb_errUnmatched"));
+  if (filled.some((a) => !a.product && !a.isNew)) problems.push(t("pb_errUnmatched"));
   if (filled.some((a) => a.errors.length)) problems.push(t("pb_errFigures"));
   if (!totalMatches(filled.map((a) => a.row), printedTotal)) problems.push(t("pb_errTotal", { sum: money(sumAmounts(filled.map((a) => a.row))) }));
   const canApply = problems.length === 0 && !busy;
@@ -117,31 +160,54 @@ export default function AdminPurchaseBill() {
   async function apply() {
     setConfirm(false);
     setBusy(true);
+    const id = billId(billDate, billNo);
+    // look first, so a repeated bill creates nothing new
+    if (await isBillApplied(id)) {
+      setBusy(false);
+      setMessage({ kind: "error", text: t("pb_err_duplicate") });
+      return;
+    }
+    // 1. products that were not in the catalogue yet → create them (no photo), with their price
+    const created = new Map(); // normalised name → "folderId:photoId"
+    for (const a of filled) {
+      if (!a.isNew) continue;
+      const nk = normName(a.row.name);
+      if (created.has(nk)) continue;
+      const photoId = await addNewItem(newFolderId, a.row.name.trim());
+      const pr = newItemPrices(a.row);
+      if (pr && pr.retail) await updatePrice(newFolderId, photoId, pr.retail);
+      if (pr) await setWholesaleMany([{ folderId: newFolderId, photoId, price: pr.wholesale ?? undefined, base: pr.base }]);
+      created.set(nk, `${newFolderId}:${photoId}`);
+    }
+    // 2. add the stock and record the bill, together
     const bill = {
-      id: billId(billDate, billNo),
+      id,
       billNo: billNo.trim(),
       billDate,
       total: sum,
       rows: filled.map((a) => ({
-        key: a.product.key,
-        name: a.product.name,
+        key: a.product ? a.product.key : created.get(normName(a.row.name)),
+        name: a.product ? a.product.name : a.row.name.trim(),
         pieces: toPieces(a.row.qty, qtyUnit),
-        rate: ratePerPiece(a.row.rate, rateUnit),
+        rate: ratePerPiece(a.row.rate),
         amount: parseNumber(a.row.amount),
       })),
     };
     const result = await receivePurchaseBill(bill);
     setBusy(false);
     if (!result.ok) {
-      setMessage({ kind: "error", text: t(`pb_err_${result.code}`) || t("pb_err_error") });
+      setMessage({
+        kind: "error",
+        text: t(`pb_err_${result.code}`) + (created.size ? " " + t("pb_createdKept", { n: created.size }) : ""),
+      });
       return;
     }
     if (saveBase) {
       await setWholesaleMany(
-        filled.map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: ratePerPiece(a.row.rate, rateUnit) }))
+        filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: ratePerPiece(a.row.rate) }))
       );
     }
-    setMessage({ kind: "ok", text: t("pb_applied", { n: filled.length, pcs: totalPieces }) });
+    setMessage({ kind: "ok", text: t("pb_applied", { n: filled.length, pcs: totalPieces }) + (created.size ? " " + t("pb_appliedNew", { n: created.size }) : "") });
     setRows([newRow()]);
     setBillNo("");
     setPrintedTotal("");
@@ -172,6 +238,24 @@ export default function AdminPurchaseBill() {
           ) : (
             <p className="pb-hint">{t("pb_noFile")}</p>
           )}
+          {file && (
+            <div className="pb-ocr" data-testid="pb-ocr" data-state={ocr.state}>
+              {ocr.state === "reading" && <p className="pb-hint">⏳ {t("pb_ocrReading", { pct: Math.round((ocr.progress || 0) * 100) })}</p>}
+              {ocr.state === "done" && <p className="pb-ok">✓ {t("pb_ocrDone", { n: ocr.count })}</p>}
+              {ocr.state === "failed" && <p className="pb-bad">{t(ocr.reason === "none" ? "pb_ocrNone" : "pb_ocrFailed")}</p>}
+              {ocr.state !== "reading" && (
+                <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-ocr-again" onClick={() => file.blob && runOcr(file.blob)}>
+                  🔍 {t("pb_ocrAgain")}
+                </button>
+              )}
+              {ocrText && (
+                <details>
+                  <summary>{t("pb_ocrText")}</summary>
+                  <pre className="pb-ocr-text" data-testid="pb-ocr-text">{ocrText}</pre>
+                </details>
+              )}
+            </div>
+          )}
           <p className="pb-hint">{t("pb_notSaved")}</p>
         </div>
 
@@ -193,10 +277,11 @@ export default function AdminPurchaseBill() {
               </select>
             </label>
             <label className="pb-field">
-              <span>{t("pb_rateUnit")}</span>
-              <select className="field-input" value={rateUnit} data-testid="pb-rateunit" onChange={(e) => setRateUnit(e.target.value)}>
-                <option value="pc">{t("pb_ratePc")}</option>
-                <option value="gr">{t("pb_rateGr")}</option>
+              <span>{t("pb_newFolder")}</span>
+              <select className="field-input" value={newFolderId} data-testid="pb-newfolder" onChange={(e) => setNewFolderId(e.target.value)}>
+                {publicFolders.map((f) => (
+                  <option key={f.id} value={f.id}>{translateFolderName(lang, f.slug, f.name)}</option>
+                ))}
               </select>
             </label>
           </div>
@@ -217,7 +302,7 @@ export default function AdminPurchaseBill() {
           </datalist>
 
           <ul className="pb-rows">
-            {analysed.map(({ row, match, product, errors, warnings }, i) => (
+            {analysed.map(({ row, match, product, isNew, errors, warnings }, i) => (
               <li className="pb-row" key={row.id} data-testid="pb-row">
                 <div className="pb-row-top">
                   <span className="pb-row-no">{i + 1}</span>
@@ -237,7 +322,7 @@ export default function AdminPurchaseBill() {
                     <input className="field-input" inputMode="decimal" value={row.qty} data-testid="pb-qty" onChange={(e) => setRow(row.id, { qty: e.target.value })} />
                   </label>
                   <label className="pb-field">
-                    <span>{t("pb_rate")} (₹/{rateUnit === "gr" ? "GR" : "pc"})</span>
+                    <span>{t("pb_rate")} (₹)</span>
                     <input className="field-input" inputMode="decimal" value={row.rate} data-testid="pb-rate" onChange={(e) => setRow(row.id, { rate: e.target.value })} />
                   </label>
                   <label className="pb-field">
@@ -245,9 +330,21 @@ export default function AdminPurchaseBill() {
                     <input className="field-input" inputMode="decimal" value={row.amount} data-testid="pb-amount" onChange={(e) => setRow(row.id, { amount: e.target.value })} />
                   </label>
                 </div>
+                {rateInfo(row.rate) && (
+                  <p className="pb-hint pb-basis" data-testid="pb-basis">
+                    {t(rateInfo(row.rate).basis === "gr" ? "pb_basisGr" : "pb_basisPc", { pc: Math.round(rateInfo(row.rate).perPiece * 10000) / 10000 })}
+                  </p>
+                )}
                 <div className="pb-match" data-testid="pb-match">
                   {product ? (
                     <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}</span>
+                  ) : isNew ? (
+                    <span className="pb-ok" data-testid="pb-new">
+                      ➕ {t("pb_newItem", { name: row.name.trim(), folder: folderName(newFolderId) })}
+                      {newItemPrices(row) && newItemPrices(row).retail ? " · " + t("pb_newPrice", { retail: newItemPrices(row).retail, wholesale: newItemPrices(row).wholesale }) : ""}
+                      {" · "}{t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}
+                      <button type="button" className="link-btn" data-testid="pb-new-undo" onClick={() => setRow(row.id, { newItem: false })}>{t("pb_undo")}</button>
+                    </span>
                   ) : row.name.trim() ? (
                     <span className="pb-bad">
                       {match.status === "likely"
@@ -262,7 +359,12 @@ export default function AdminPurchaseBill() {
                       )}
                     </span>
                   ) : null}
-                  {!product && row.name.trim() && (
+                  {!product && !isNew && row.name.trim().length >= 2 && match.status !== "ambiguous" && (
+                    <button type="button" className="btn btn-ghost btn-sm pb-newbtn" data-testid="pb-make-new" onClick={() => setRow(row.id, { newItem: true })}>
+                      ➕ {t("pb_makeNew")}
+                    </button>
+                  )}
+                  {!product && !isNew && row.name.trim() && (
                     <select className="field-input pb-pick" value="" data-testid="pb-pick" onChange={(e) => setRow(row.id, { key: e.target.value })}>
                       <option value="">{t("pb_choose")}</option>
                       {(match.status === "ambiguous" ? match.candidates : products).map((p) => (

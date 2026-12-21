@@ -1527,3 +1527,8 @@ header.site.banner::after{ display:none; }
   .pb-image, .pb-pdf{ max-height:40vh; height:auto; }
   .pb-pdf{ height:40vh; }
 }
+.pb-ocr{ display:flex; flex-direction:column; gap:6px; align-items:flex-start; }
+.pb-ocr p{ margin:0; }
+.pb-ocr-text{ max-height:200px; overflow:auto; font-size:.78rem; background:#faf5f5; border:1px solid #eadada; border-radius:8px; padding:8px; white-space:pre-wrap; width:100%; box-sizing:border-box; }
+.pb-basis{ margin:4px 0 0; }
+.pb-newbtn{ align-self:flex-start; }

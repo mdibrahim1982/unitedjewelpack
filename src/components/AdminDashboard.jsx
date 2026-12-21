@@ -230,6 +230,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
     const entries = [];
     for (const f of folders) {
       for (const p of f.photos) {
+        if (p.noPhoto) continue; // no picture to compare for duplicates
         let hash = p.hash || BASE_IMAGE_HASHES[p.img] || null;
         if (!hash && typeof p.img === "string" && p.img.startsWith("data:")) {
           const bytes = bytesFromDataUrl(p.img);

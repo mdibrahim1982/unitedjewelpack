@@ -332,7 +332,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   async function fillBill(no) {
     await pbf("pb-billno").fill(no);
     await pbf("pb-name").first().fill("Magenta Diamond Box");
-    await pbf("pb-qty").first().fill("2"); await pbf("pb-rate").first().fill("3.75"); await pbf("pb-amount").first().fill("1125");
+    await pbf("pb-qty").first().fill("2"); await pbf("pb-rate").first().fill("3.75"); await pbf("pb-amount").first().fill("1080");
     await pbf("pb-apply").click(); await page.waitForTimeout(150);
     await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(600);
   }
@@ -340,10 +340,24 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await fillBill("A-1");
   const invAfter = await doc("inventory/ring-boxes:2");
   const billRec = await doc(`purchaseBills/${billDay}_a-1`);
-  check("the bill adds 2 GR = 300 pieces to Firestore stock (400 → 700), reserved untouched", invAfter && invAfter.physical === 700 && invAfter.reserved === 0, JSON.stringify(invAfter));
-  check("the bill is recorded with its rows and total in purchaseBills", billRec && billRec.billNo === "A-1" && billRec.total === 1125 && billRec.rows.length === 1 && billRec.rows[0].pieces === 300 && billRec.rows[0].key === "ring-boxes:2", JSON.stringify(billRec));
+  check("the bill adds 2 GR = 288 pieces to Firestore stock (400 → 688), reserved untouched", invAfter && invAfter.physical === 688 && invAfter.reserved === 0, JSON.stringify(invAfter));
+  check("the bill is recorded with its rows and total in purchaseBills", billRec && billRec.billNo === "A-1" && billRec.total === 1080 && billRec.rows.length === 1 && billRec.rows[0].pieces === 288 && billRec.rows[0].key === "ring-boxes:2", JSON.stringify(billRec));
   await fillBill("A-1");
-  check("applying the same bill again is refused and stock does not change", /already applied/.test(await pbf("pb-message").innerText()) && (await doc("inventory/ring-boxes:2")).physical === 700);
+  check("applying the same bill again is refused and stock does not change", /already applied/.test(await pbf("pb-message").innerText()) && (await doc("inventory/ring-boxes:2")).physical === 688);
+  // an item that is not in the catalogue is created (no photo) together with the bill
+  await pbf("pb-billno").fill("A-2");
+  await pbf("pb-name").first().fill("Brand New Box");
+  await pbf("pb-qty").first().fill("1"); await pbf("pb-rate").first().fill("540"); await pbf("pb-amount").first().fill("540");
+  await pbf("pb-make-new").click(); await page.waitForTimeout(100);
+  await pbf("pb-apply").click(); await page.waitForTimeout(150);
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(900);
+  const all = await dump();
+  const newInvPath = Object.keys(all).find((k) => k.startsWith("inventory/") && all[k].data.physical === 144 && k !== "inventory/ring-boxes:2");
+  const catDoc = all["catalog/ring-boxes"]?.data;
+  const newPhoto = catDoc && (catDoc.added || []).find((a) => a.caption === "Brand New Box");
+  check("a new item (no photo) is saved to the shared catalogue", newPhoto && newPhoto.noPhoto === true && newPhoto.img === "", JSON.stringify(catDoc));
+  check("…its Firestore stock is 144 pieces (1 GR) and it has a retail price", newInvPath && newInvPath === `inventory/ring-boxes:${newPhoto && newPhoto.id}` && all[newInvPath].data.price > 0, JSON.stringify(newInvPath));
+  check("…and its base 3.75 and wholesale price are in the admin-only collection", newPhoto && all[`wholesalePrices/ring-boxes:${newPhoto.id}`] && all[`wholesalePrices/ring-boxes:${newPhoto.id}`].data.base === 3.75 && all[`wholesalePrices/ring-boxes:${newPhoto.id}`].data.price > 0);
   await logout();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));

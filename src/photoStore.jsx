@@ -5,6 +5,7 @@ import { getBackend } from "./firebase/backendFactory";
 import { useRemoteInventory } from "./firebase/RemoteInventory";
 import { setPhysical, setPrice, seedIfMissing, receivePurchaseBill as receiveBillRemote } from "./firebase/ordersRemote";
 import { readLocalBills, saveLocalBill } from "./purchaseBillStore";
+import { noPhotoImage } from "./noPhoto";
 import { useRemoteCatalog } from "./firebase/RemoteCatalog";
 import { useAuth } from "./auth";
 import { copyWholesale } from "./wholesaleBridge";
@@ -162,7 +163,9 @@ export function PhotoStoreProvider({ children }) {
       : { ...f, photos: [] }; // first visit, still loading: show nothing rather than the unfiltered catalogue
     return {
       ...merged,
-      photos: merged.photos.map((p) => {
+      photos: merged.photos.map((raw) => {
+        // a product made from a purchase bill has no picture: show a plain name card instead
+        const p = raw.noPhoto && !raw.img ? { ...raw, img: noPhotoImage(raw.caption) } : raw;
         if (!USE_REMOTE) return { ...p, folderId: f.id };
         // Firebase mode: Firestore is the source of truth for stock and price.
         // Values left in this browser's old local data are ignored here (and
@@ -207,7 +210,8 @@ export function PhotoStoreProvider({ children }) {
     });
     // Firebase mode: the same change is also saved to Firestore so every
     // device sees it (the local copy above stays as a backup).
-    if (USE_REMOTE) remoteCall((store) => updateCatalog(store, folderId, updater));
+    if (USE_REMOTE) return remoteCall((store) => updateCatalog(store, folderId, updater));
+    return Promise.resolve({ ok: true });
   }
 
   // Shares this browser's old, never-published catalogue changes (hidden /
@@ -256,6 +260,18 @@ export function PhotoStoreProvider({ children }) {
     }));
   }
 
+  // A product with a name but no picture (created from a purchase bill). It is a normal product
+  // in every way — stock, price, orders — it just shows a plain "name card" instead of a photo.
+  // Resolves to the new photo id.
+  async function addNewItem(folderId, caption) {
+    const id = `new-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    await updatePatch(folderId, (patch) => ({
+      ...patch,
+      added: [{ id, img: "", noPhoto: true, caption: String(caption || "").trim(), price: null, hash: null, fileName: null }, ...patch.added],
+    }));
+    return id;
+  }
+
   function updateCaption(folderId, photoId, caption) {
     updatePatch(folderId, (patch) => {
       // If this photo was added locally, edit it in place in `added`.
@@ -272,12 +288,11 @@ export function PhotoStoreProvider({ children }) {
   // `price` is a number (₹ per pc) or null to fall back to the default rate.
   function updatePrice(folderId, photoId, price) {
     if (USE_REMOTE) {
-      remoteCall((store) =>
+      return remoteCall((store) =>
         setPrice(store, `${folderId}:${photoId}`, Number.isFinite(price) ? price : null)
       );
-      return;
     }
-    updatePatch(folderId, (patch) => {
+    return updatePatch(folderId, (patch) => {
       const addedIndex = patch.added.findIndex((p) => p.id === photoId);
       if (addedIndex !== -1) {
         const added = [...patch.added];
@@ -547,6 +562,7 @@ export function PhotoStoreProvider({ children }) {
         updateStock,
         adjustStockBatch,
         receivePurchaseBill,
+        addNewItem,
         deletePhoto,
         deletePhotos,
         restorePhoto,

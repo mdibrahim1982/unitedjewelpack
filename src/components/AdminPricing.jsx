@@ -13,7 +13,7 @@ import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
 // products (the folder's backup copies are listed too) and apply. An empty box means "leave that
 // price as it is".
 const FORMULA_KEY = "ujp_price_formula_v1";
-function readFormula() {
+export function readFormula() {
   try {
     const saved = JSON.parse(localStorage.getItem(FORMULA_KEY) || "null");
     if (saved && typeof saved === "object") return { ...FORMULA_DEFAULTS, ...saved };
