@@ -37,7 +37,7 @@ export default function AdminPurchaseBill() {
   const ocrSeq = useRef(0);
   const [saveBase, setSaveBase] = useState(false);
   const nextId = useRef(1);
-  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, fromOcr: false, ...r });
+  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
   const [pasteText, setPasteText] = useState("");
   const [file, setFile] = useState(null); // { url, type, name }
@@ -155,12 +155,13 @@ export default function AdminPurchaseBill() {
     const m = matchProduct(r.name, products);
     const chosen = r.key ? byKey.get(r.key) : m.status === "exact" ? m.product : null;
     const product = chosen || null;
-    const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolderId;
+    const newFolder = r.folderId && publicFolders.some((f) => f.id === r.folderId) ? r.folderId : newFolderId; // own choice, else the default
+    const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolder;
     const check = checkRow(r, {
       qtyUnit,
       currentBase: product ? baseOf(product.folderId, product.photoId) : null,
     });
-    return { row: r, match: m, product, isNew, ...check };
+    return { row: r, match: m, product, isNew, newFolder, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
@@ -185,16 +186,17 @@ export default function AdminPurchaseBill() {
       return;
     }
     // 1. products that were not in the catalogue yet → create them (no photo), with their price
-    const created = new Map(); // normalised name → "folderId:photoId"
+    const created = new Map(); // "folderId|normalised name" → "folderId:photoId"
+    const createdKey = (a) => `${a.newFolder}|${normName(a.row.name)}`;
     for (const a of filled) {
       if (!a.isNew) continue;
-      const nk = normName(a.row.name);
+      const nk = createdKey(a);
       if (created.has(nk)) continue;
-      const photoId = await addNewItem(newFolderId, a.row.name.trim());
+      const photoId = await addNewItem(a.newFolder, a.row.name.trim());
       const pr = newItemPrices(a.row);
-      if (pr && pr.retail) await updatePrice(newFolderId, photoId, pr.retail);
-      if (pr) await setWholesaleMany([{ folderId: newFolderId, photoId, price: pr.wholesale ?? undefined, base: pr.base }]);
-      created.set(nk, `${newFolderId}:${photoId}`);
+      if (pr && pr.retail) await updatePrice(a.newFolder, photoId, pr.retail);
+      if (pr) await setWholesaleMany([{ folderId: a.newFolder, photoId, price: pr.wholesale ?? undefined, base: pr.base }]);
+      created.set(nk, `${a.newFolder}:${photoId}`);
     }
     // 2. add the stock and record the bill, together
     const bill = {
@@ -203,7 +205,7 @@ export default function AdminPurchaseBill() {
       billDate,
       total: sum,
       rows: filled.map((a) => ({
-        key: a.product ? a.product.key : created.get(normName(a.row.name)),
+        key: a.product ? a.product.key : created.get(createdKey(a)),
         name: a.product ? a.product.name : a.row.name.trim(),
         pieces: toPieces(a.row.qty, qtyUnit),
         rate: ratePerPiece(a.row.rate),
@@ -343,7 +345,7 @@ export default function AdminPurchaseBill() {
             </button>
           )}
           <ul className="pb-rows">
-            {analysed.map(({ row, match, product, isNew, errors, warnings }, i) => (
+            {analysed.map(({ row, match, product, isNew, newFolder, errors, warnings }, i) => (
               <li className="pb-row" key={row.id} data-testid="pb-row">
                 <div className="pb-row-top">
                   <span className="pb-row-no">{i + 1}</span>
@@ -381,10 +383,18 @@ export default function AdminPurchaseBill() {
                     <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}</span>
                   ) : isNew ? (
                     <span className="pb-ok" data-testid="pb-new">
-                      ➕ {t("pb_newItem", { name: row.name.trim(), folder: folderName(newFolderId) })}
+                      ➕ {t("pb_newItemShort", { name: row.name.trim() })}
                       {newItemPrices(row) && newItemPrices(row).retail ? " · " + t("pb_newPrice", { retail: newItemPrices(row).retail, wholesale: newItemPrices(row).wholesale }) : ""}
                       {" · "}{t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}
-                      <button type="button" className="link-btn" data-testid="pb-new-undo" onClick={() => setRow(row.id, { newItem: false })}>{t("pb_undo")}</button>
+                      <button type="button" className="link-btn" data-testid="pb-new-undo" onClick={() => setRow(row.id, { newItem: false, folderId: "" })}>{t("pb_undo")}</button>
+                      <label className="pb-rowfolder">
+                        <span>{t("pb_itemFolder")}</span>
+                        <select className="field-input" value={newFolder} data-testid="pb-rowfolder" onChange={(e) => setRow(row.id, { folderId: e.target.value })}>
+                          {publicFolders.map((f) => (
+                            <option key={f.id} value={f.id}>{translateFolderName(lang, f.slug, f.name)}</option>
+                          ))}
+                        </select>
+                      </label>
                     </span>
                   ) : row.name.trim() ? (
                     <span className="pb-bad">

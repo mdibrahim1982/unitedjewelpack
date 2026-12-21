@@ -1536,3 +1536,5 @@ header.site.banner::after{ display:none; }
 .pb-paste-title{ margin:0 0 4px; color:#7a1219; }
 .pb-paste textarea{ width:100%; margin:6px 0; box-sizing:border-box; }
 .pb-paste-actions{ display:flex; gap:8px; flex-wrap:wrap; }
+.pb-rowfolder{ display:flex; flex-direction:column; gap:3px; margin-top:6px; font-size:.78rem; color:#555; }
+.pb-rowfolder .field-input{ min-width:0; }

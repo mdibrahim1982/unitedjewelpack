@@ -739,12 +739,17 @@ const check = (name, ok, extra = "") => {
   check("nothing is applied until the items are matched", await pbl("pb-apply").isDisabled() && (await pbl("pb-make-all-new").count()) === 1);
   await pbl("pb-make-all-new").click(); await page.waitForTimeout(150);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbl("pb-new").count()) === 17 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());
+  const folderOpts = await pbl("pb-rowfolder").first().locator("option").evaluateAll((o) => o.map((x) => x.value));
+  check("every new item has its own folder choice next to it", (await pbl("pb-rowfolder").count()) === 17 && folderOpts.length >= 2);
+  await pbl("pb-rowfolder").nth(3).selectOption(folderOpts[1]); // N. Inox 1X4 Cream → another folder
+  await pbl("pb-newfolder").selectOption(folderOpts[0]);
   await pbl("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const pAll = await patches();
   const tvlItems = Object.values(pAll).flatMap((f) => f.added || []).filter((a) => a.noPhoto);
   check("17 products without photos were created with stock: 153 GR × 144 = 22032 pieces in total", tvlItems.filter((a) => a.caption !== "Brand New Ring Box").length === 17 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box").reduce((n, a) => n + a.stock, 0) === 22032);
   check("e.g. N. Inox 1X4 Cream has 432 pieces (3 GR) and a price", (() => { const it = tvlItems.find((a) => a.caption === "N. Inox 1X4 Cream"); return it && it.stock === 432 && it.price > 0; })());
+  check("each item went to the folder chosen beside it (Cream → the other folder, the other 16 → default)", ((pAll[folderOpts[1]] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Cream") && ((pAll[folderOpts[0]] || {}).added || []).filter((a) => a.noPhoto && a.caption !== "Brand New Ring Box").length === 16);
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);
