@@ -311,6 +311,14 @@ export function PhotoStoreProvider({ children }) {
     return saved ? { ok: true } : { ok: true, notSaved: true };
   }
 
+  // After they were committed to GitHub: keep showing them here until the new site is live.
+  function markPhotosSaved(keys) {
+    const next = { ...readPending() };
+    for (const k of keys) if (next[k]) next[k] = { ...next[k], saved: true };
+    writePending(next);
+    setPendingPhotos(next);
+  }
+
   function discardPendingPhoto(folderId, photoId) {
     const next = { ...readPending() };
     delete next[`${folderId}:${photoId}`];
@@ -611,6 +619,7 @@ export function PhotoStoreProvider({ children }) {
         addNewItem,
         setItemPhoto,
         discardPendingPhoto,
+        markPhotosSaved,
         pendingPhotos,
         deletePhoto,
         deletePhotos,

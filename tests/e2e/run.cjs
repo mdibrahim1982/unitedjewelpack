@@ -731,6 +731,28 @@ const check = (name, ok, extra = "") => {
   await noPhotoCard.locator('[data-testid="photo-add-input"]').setInputFiles({ name: "my shot.png", mimeType: "image/png", buffer: PNG }); await page.waitForTimeout(600);
   check("the picked photo replaces the name card on this device", /^data:image\/jpeg/.test(await noPhotoCard.locator("img").first().getAttribute("src")));
   check("the button now says Change photo and a download for the photo files appears", /Change photo/.test(await noPhotoCard.locator('[data-testid="photo-add"]').innerText()) && (await page.locator('[data-testid="photo-kit"]').count()) === 1);
+  check("asks for a GitHub token before it can save to GitHub", (await page.locator('[data-testid="photo-token"]').count()) === 1 && (await page.locator('[data-testid="photo-git-save"]').count()) === 0);
+  const ghCalls = [];
+  await page.route("https://api.github.com/**", async (route) => {
+    const req = route.request(); const u = req.url().replace("https://api.github.com/repos/mdibrahim1982/unitedjewelpack", "");
+    ghCalls.push(req.method() + " " + u.split("?")[0]);
+    const j = (o) => route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(o) });
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    if (u.startsWith("/git/ref/")) return j({ object: { sha: "h1" } });
+    if (u.startsWith("/git/commits/h1")) return j({ tree: { sha: "t1" } });
+    if (u.startsWith("/contents/")) return j({ content: Buffer.from("export const PHOTO_FILES = {\n};\n").toString("base64") });
+    if (u === "/git/blobs") return j({ sha: "b" + ghCalls.length });
+    if (u === "/git/trees") return j({ sha: "t2" });
+    if (u === "/git/commits") return j({ sha: "c2" });
+    return j({});
+  });
+  await page.locator('[data-testid="photo-token"]').fill("github_pat_TEST"); await page.locator('[data-testid="photo-token-save"]').click(); await page.waitForTimeout(150);
+  check("after the token is kept, a Save to GitHub button shows", (await page.locator('[data-testid="photo-git-save"]').count()) === 1);
+  await page.locator('[data-testid="photo-git-save"]').click(); await page.waitForTimeout(800);
+  check("Save to GitHub makes one commit with the photo and the list, then says it is saved", ghCalls.filter((c) => c === "PATCH /git/refs/heads/main").length === 1 && ghCalls.includes("POST /git/commits") && /saved to GitHub/.test(await page.locator('[data-testid="photo-git-msg"]').innerText()), ghCalls.join(","));
+  await page.evaluate(() => { const k = "ujp_pending_photos_v1"; const v = JSON.parse(localStorage.getItem(k)); for (const x of Object.values(v)) delete x.saved; localStorage.setItem(k, JSON.stringify(v)); });
+  await page.reload(); await page.waitForTimeout(500);
+  await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click().catch(() => {}); await page.waitForTimeout(300);
   const [photoZip] = await Promise.all([page.waitForEvent("download"), page.locator('[data-testid="photo-kit-download"]').click()]);
   const zipPath = "/tmp/photo-files-test.zip"; await photoZip.saveAs(zipPath);
   const listing = require("child_process").execFileSync("python3", ["-c", "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print('\\n'.join(z.namelist()));print(z.read('src/photoFiles.js').decode())", zipPath]).toString();

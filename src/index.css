@@ -1546,3 +1546,4 @@ header.site.banner::after{ display:none; }
 .ph-created{ list-style:none; margin:8px 0; padding:0; display:flex; flex-direction:column; gap:8px; }
 .ph-created li{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .ph-created img{ width:48px; height:48px; object-fit:cover; border-radius:8px; border:1px solid #eee; }
+.ph-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%; } .ph-row .field-input{ flex:1; min-width:180px; }

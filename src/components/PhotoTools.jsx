@@ -3,6 +3,7 @@ import { useLanguage } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { buildPhotoKit } from "../pendingPhotos";
 import { PHOTO_FILES } from "../photoFiles";
+import { saveToGitHub, getToken, setToken } from "../githubSave";
 
 // "Add photo" for a product that has no picture (or whose picture is waiting to be published).
 export function ItemPhotoButton({ folderId, photo, testId = "photo-add" }) {
@@ -36,12 +37,18 @@ export function ItemPhotoButton({ folderId, photo, testId = "photo-add" }) {
   );
 }
 
-// Shows how many chosen pictures are not in the project yet, and downloads them as one zip.
+// Shows how many chosen pictures are not in the project yet. They can be saved straight to GitHub
+// (needs the admin's own token, kept only on this device) or downloaded as one zip.
 export function PhotoKitBar() {
   const { t } = useLanguage();
-  const { pendingPhotos } = usePhotoStore();
-  const waiting = Object.keys(pendingPhotos).filter((k) => !PHOTO_FILES[k]);
-  if (waiting.length === 0) return null;
+  const { pendingPhotos, markPhotosSaved } = usePhotoStore();
+  const [token, setTok] = useState(getToken());
+  const [draft, setDraft] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState(null);
+  const open = Object.keys(pendingPhotos).filter((k) => !PHOTO_FILES[k] && !pendingPhotos[k].saved);
+  const saved = Object.keys(pendingPhotos).filter((k) => !PHOTO_FILES[k] && pendingPhotos[k].saved);
+  if (open.length === 0 && saved.length === 0 && !msg) return null;
 
   function download() {
     const kit = buildPhotoKit(pendingPhotos);
@@ -56,12 +63,47 @@ export function PhotoKitBar() {
     setTimeout(() => URL.revokeObjectURL(url), 2000);
   }
 
+  async function saveGit() {
+    setBusy(true);
+    setMsg(null);
+    const r = await saveToGitHub(pendingPhotos, { token });
+    setBusy(false);
+    if (r.ok) { markPhotosSaved(r.keys); setMsg({ ok: true, text: t("ph_gitDone", { n: r.count }) }); }
+    else setMsg({ ok: false, text: t(`ph_git_${r.code}`) });
+  }
+
+  function keepToken() {
+    setToken(draft);
+    setTok(draft.trim());
+    setDraft("");
+  }
+
   return (
     <div className="ph-kit" data-testid="photo-kit">
-      <p className="admin-note">{t("ph_kitHelp", { n: waiting.length })}</p>
-      <button type="button" className="btn btn-solid btn-sm" data-testid="photo-kit-download" onClick={download}>
-        {t("ph_kitBtn", { n: waiting.length })}
-      </button>
+      {open.length > 0 && (
+        <>
+          <p className="admin-note">{t("ph_kitHelp", { n: open.length })}</p>
+          {token ? (
+            <div className="ph-row">
+              <button type="button" className="btn btn-solid btn-sm" data-testid="photo-git-save" disabled={busy} onClick={saveGit}>
+                {busy ? t("ph_saving") : t("ph_gitBtn", { n: open.length })}
+              </button>
+              <button type="button" className="link-btn" data-testid="photo-token-clear" onClick={() => { setToken(""); setTok(""); }}>{t("ph_tokenForget")}</button>
+            </div>
+          ) : (
+            <div className="ph-row">
+              <input className="field-input" type="password" autoComplete="off" placeholder={t("ph_tokenHint")} value={draft} onChange={(e) => setDraft(e.target.value)} data-testid="photo-token" />
+              <button type="button" className="btn btn-ghost btn-sm" data-testid="photo-token-save" disabled={!draft.trim()} onClick={keepToken}>{t("ph_tokenSave")}</button>
+            </div>
+          )}
+          {!token && <p className="admin-note">{t("ph_tokenHelp")}</p>}
+          <button type="button" className="btn btn-ghost btn-sm" data-testid="photo-kit-download" onClick={download}>
+            {t("ph_kitBtn", { n: open.length })}
+          </button>
+        </>
+      )}
+      {saved.length > 0 && open.length === 0 && !msg && <p className="pb-ok">{t("ph_gitDone", { n: saved.length })}</p>}
+      {msg && <p className={msg.ok ? "pb-ok" : "pb-bad"} role="status" data-testid="photo-git-msg">{msg.text}</p>}
     </div>
   );
 }
