@@ -104,7 +104,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await asCustomer(); await go("ring-boxes");
   check("shows Firestore stock 1000 — the stale local value (5) is ignored", /1000/.test(await page.locator("#photo-1 .stock-label").innerText()));
   check("shows available = physical − reserved (400 − 100 = 300)", /300/.test(await page.locator("#photo-2 .stock-label").innerText()));
-  check("shows the Firestore price ₹8 (not the stale local ₹99)", /₹8 \/ pc/.test(await page.locator("#photo-1").innerText()));
+  check("shows the Firestore price ₹8 (not the stale local ₹99)", /₹8(\.00)?\b/.test(await page.locator("#photo-1 .price-label").innerText()) && !/Rate|\/ pc/.test(await page.locator("#photo-1 .price-label").innerText()));
 
   console.log("\n4. Customer order → pending in Firestore, NO stock change");
   await seed(); await asCustomer(); await go("ring-boxes"); await addToCart(1, 2);
@@ -366,7 +366,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await pbf("pb-make-all-new").click(); await page.waitForTimeout(150);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 17 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
-  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
+  await page.locator(".confirm-ok-btn").click(); await page.locator(".pb-ok", { hasText: "Done" }).first().waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);
   const all2 = await dump();
   const bill426 = all2["purchaseBills/2026-12-19_426"]?.data;
   check("bill 426 is recorded: 17 rows, ₹66054, 153 GR = 22032 pieces", bill426 && bill426.rows.length === 17 && bill426.total === 66054 && bill426.rows.reduce((n, r) => n + r.pieces, 0) === 22032, JSON.stringify(bill426 && bill426.total));

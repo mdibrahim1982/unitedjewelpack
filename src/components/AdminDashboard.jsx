@@ -370,8 +370,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
     }
     return (
       <div className="admin-photo-price">
-        <span className="admin-photo-price-label">{t("rateLabel")}:</span>{" "}
-        <strong>{formatMoney(unitPriceOf(photo))}</strong> / pc
+        <strong>{formatMoney(unitPriceOf(photo))}</strong>
         {priceSavedId === photo.id && (
           <span className="admin-pricing-saved"> {t("priceSaved")}</span>
         )}
@@ -793,10 +792,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
                         {photo.caption || "—"}
                       </div>
                       <div className="admin-photo-price">
-                        <span className="admin-photo-price-label">
-                          {t("rateLabel")}:
-                        </span>{" "}
-                        <strong>{formatMoney(unitPriceOf(photo))}</strong> / pc
+                        <strong>{formatMoney(unitPriceOf(photo))}</strong>
                       </div>
                       {!bulkMode && (
                         <div className="admin-photo-actions">

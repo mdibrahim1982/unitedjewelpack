@@ -376,9 +376,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
             <img src={photo.img} alt={photo.caption} loading="lazy" />
             <figcaption>{photo.caption}</figcaption>
             <div className="price-label">
-              {noPrice
-                ? `${t("rateLabel")}: ${t("priceNotSet")}`
-                : `${t("rateLabel")}: ${formatMoney(unitPriceOf(photo))} / pc`}
+              {noPrice ? t("priceNotSet") : formatMoney(unitPriceOf(photo))}
             </div>
             <div className="stock-label">
               {t("inStockLabel")}: {availablePcOf(photo)} PCS
