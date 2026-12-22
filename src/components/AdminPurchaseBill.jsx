@@ -10,6 +10,7 @@ import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
   parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
+import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 import ConfirmDialog from "./ConfirmDialog";
 
 const todayStr = () => {
@@ -25,6 +26,7 @@ const money = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maxim
 export default function AdminPurchaseBill() {
   const { t, lang } = useLanguage();
   const { publicFolders, receivePurchaseBill, addNewItem, updatePrice } = usePhotoStore();
+  const [madeItems, setMadeItems] = useState([]); // items created by the last bill, so photos can be added
   const { baseOf, setWholesaleMany } = useWholesale();
 
   const [billDate, setBillDate] = useState(todayStr());
@@ -226,6 +228,7 @@ export default function AdminPurchaseBill() {
         filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: ratePerPiece(a.row.rate) }))
       );
     }
+    setMadeItems([...created.values()].map((k) => { const i = k.indexOf(":"); return { folderId: k.slice(0, i), photoId: k.slice(i + 1) }; }));
     setMessage({ kind: "ok", text: t("pb_applied", { n: filled.length, pcs: totalPieces }) + (created.size ? " " + t("pb_appliedNew", { n: created.size }) : "") });
     setRows([newRow()]);
     setBillNo("");
@@ -455,6 +458,26 @@ export default function AdminPurchaseBill() {
                 <li key={p}>{p}</li>
               ))}
             </ul>
+          )}
+          {madeItems.length > 0 && (
+            <div data-testid="pb-made">
+              <h4 className="serif">{t("ph_billTitle")}</h4>
+              <ul className="ph-created">
+                {madeItems.map((m) => {
+                  const folder = publicFolders.find((f) => f.id === m.folderId);
+                  const photo = folder && folder.photos.find((x) => String(x.id) === String(m.photoId));
+                  if (!photo) return null;
+                  return (
+                    <li key={`${m.folderId}:${m.photoId}`} data-testid="pb-made-item">
+                      <img src={photo.img} alt="" />
+                      <span>{photo.caption}</span>
+                      <ItemPhotoButton folderId={m.folderId} photo={photo} testId="pb-photo-add" />
+                    </li>
+                  );
+                })}
+              </ul>
+              <PhotoKitBar />
+            </div>
           )}
           {message && (
             <p className={message.kind === "ok" ? "pb-ok pb-msg" : "pb-bad pb-msg"} role="status" data-testid="pb-message">{message.text}</p>

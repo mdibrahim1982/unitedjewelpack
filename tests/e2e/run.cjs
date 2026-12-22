@@ -716,10 +716,27 @@ const check = (name, ok, extra = "") => {
   const whNew = await ls("ujp_wholesale_v1");
   check("the new item's base and wholesale price are saved privately", whNew && Object.entries(whNew).some(([k, v]) => k.endsWith(":" + addedNew.id) && v.base === 3.5 && v.price > 0), JSON.stringify(whNew));
   check("the bill is in the applied list and says a new item was created", /OCR-77/.test(await pbl("pb-history").innerText()) && /1 new item/.test(await pbl("pb-message").innerText()));
+  check("the new item is listed under the bill with an Add photo button", (await pbl("pb-made-item").count()) === 1 && (await pbl("pb-photo-add").count()) === 1);
   const folderOfNew = Object.entries(pAfter).find(([, f]) => (f.added || []).some((a) => a.id === addedNew.id))[0];
   await role("customer"); await go(folderOfNew); await page.waitForTimeout(300);
   const newCard = page.locator(`#photo-${addedNew.id}`);
   check("customers see the new item as a name card (no photo) that can be ordered", (await newCard.count()) === 1 && /^data:image\/svg/.test(await newCard.locator("img").first().getAttribute("src")) && (await newCard.locator(".add-to-cart-btn").count()) === 1);
+  // ---- add a photo to the item that has none (Folders tab), shipped the same way as the old photos ----
+  await role("admin"); await go("admin"); await page.locator(".admin-view-tab", { hasText: "Folders" }).click(); await page.waitForTimeout(200);
+  check("the new item went to Ring Boxes", folderOfNew === "ring-boxes", folderOfNew);
+  await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click(); await page.waitForTimeout(300);
+  const noPhotoCard = page.locator(".admin-photo-card", { hasText: "Brand New Ring Box" });
+  check("a no-photo item shows an Add photo button in the Folders tab", (await noPhotoCard.locator('[data-testid="photo-add"]').count()) === 1);
+  check("an item that already has a photo has no Add photo button", (await page.locator('[data-testid="photo-add"]').count()) === 1);
+  await noPhotoCard.locator('[data-testid="photo-add-input"]').setInputFiles({ name: "my shot.png", mimeType: "image/png", buffer: PNG }); await page.waitForTimeout(600);
+  check("the picked photo replaces the name card on this device", /^data:image\/jpeg/.test(await noPhotoCard.locator("img").first().getAttribute("src")));
+  check("the button now says Change photo and a download for the photo files appears", /Change photo/.test(await noPhotoCard.locator('[data-testid="photo-add"]').innerText()) && (await page.locator('[data-testid="photo-kit"]').count()) === 1);
+  const [photoZip] = await Promise.all([page.waitForEvent("download"), page.locator('[data-testid="photo-kit-download"]').click()]);
+  const zipPath = "/tmp/photo-files-test.zip"; await photoZip.saveAs(zipPath);
+  const listing = require("child_process").execFileSync("python3", ["-c", "import zipfile,sys;z=zipfile.ZipFile(sys.argv[1]);print('\\n'.join(z.namelist()));print(z.read('src/photoFiles.js').decode())", zipPath]).toString();
+  check("the download holds the picture under public/assets/folders/ and an updated src/photoFiles.js listing it", /public\/assets\/folders\/[a-z0-9-]+\/brand-new-ring-box-[a-z0-9]+\.jpg/.test(listing) && new RegExp('"' + folderOfNew + ':' + addedNew.id + '": "/assets/folders/').test(listing), listing);
+  await noPhotoCard.locator('[data-testid="photo-discard"]').click(); await page.waitForTimeout(200);
+  check("removing the picked photo brings the name card back", /^data:image\/svg/.test(await noPhotoCard.locator("img").first().getAttribute("src")) && (await page.locator('[data-testid="photo-kit"]').count()) === 0);
   await role("admin"); await go("admin"); await page.locator(".admin-view-tab", { hasText: "Inventory" }).click(); await page.waitForTimeout(200);
   await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(200);
   await stubOcr("nothing useful here");

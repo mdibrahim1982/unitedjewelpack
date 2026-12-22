@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
+import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 import { usePhotoStore } from "../photoStore";
 import { usePricing, formatMoney, parsePrice } from "../pricingStore";
 import AdminInventory from "./AdminInventory";
@@ -628,6 +629,8 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
               </div>
             )}
 
+            <PhotoKitBar />
+
             <div className="admin-folder-search">
               <span className="admin-search-icon" aria-hidden="true">
                 🔎
@@ -923,6 +926,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
                             >
                               ₹ {t("editPrice")}
                             </button>
+                            <ItemPhotoButton folderId={activeFolder.id} photo={photo} />
                           </div>
                         )}
                       </div>

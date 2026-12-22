@@ -1538,3 +1538,11 @@ header.site.banner::after{ display:none; }
 .pb-paste-actions{ display:flex; gap:8px; flex-wrap:wrap; }
 .pb-rowfolder{ display:flex; flex-direction:column; gap:3px; margin-top:6px; font-size:.78rem; color:#555; }
 .pb-rowfolder .field-input{ min-width:0; }
+
+/* photos for items that have none */
+.ph-tool{ display:inline-flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.ph-msg{ font-size:12px; }
+.ph-kit{ margin:10px 0; padding:10px 12px; border:1px dashed #e3b4b4; border-radius:10px; background:#fff8f8; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }
+.ph-created{ list-style:none; margin:8px 0; padding:0; display:flex; flex-direction:column; gap:8px; }
+.ph-created li{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+.ph-created img{ width:48px; height:48px; object-fit:cover; border-radius:8px; border:1px solid #eee; }

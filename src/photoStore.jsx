@@ -6,6 +6,8 @@ import { useRemoteInventory } from "./firebase/RemoteInventory";
 import { setPhysical, setPrice, seedIfMissing, receivePurchaseBill as receiveBillRemote } from "./firebase/ordersRemote";
 import { readLocalBills, saveLocalBill } from "./purchaseBillStore";
 import { noPhotoImage } from "./noPhoto";
+import { PHOTO_FILES } from "./photoFiles";
+import { readPending, writePending, shrinkImage, photoFileName } from "./pendingPhotos";
 import { useRemoteCatalog } from "./firebase/RemoteCatalog";
 import { useAuth } from "./auth";
 import { copyWholesale } from "./wholesaleBridge";
@@ -145,6 +147,8 @@ export function PhotoStoreProvider({ children }) {
   // in-memory only — it is never written into the saved patches.
   const { inventory: remoteInventory } = useRemoteInventory();
   const [remoteError, setRemoteError] = useState(null);
+  // pictures picked for products that have none, waiting to be added to the project files
+  const [pendingPhotos, setPendingPhotos] = useState(readPending);
 
   // Firebase mode: hidden / backed-up / renamed photos come from Firestore, so
   // every device shows the same catalogue. An admin whose browser still holds
@@ -165,7 +169,18 @@ export function PhotoStoreProvider({ children }) {
       ...merged,
       photos: merged.photos.map((raw) => {
         // a product made from a purchase bill has no picture: show a plain name card instead
-        const p = raw.noPhoto && !raw.img ? { ...raw, img: noPhotoImage(raw.caption) } : raw;
+        // …unless its picture file has been added to the project (src/photoFiles.js) or the admin
+        // picked one on this device that is not published yet.
+        const key = `${f.id}:${raw.id}`;
+        const shipped = raw.noPhoto && !raw.img ? PHOTO_FILES[key] : null;
+        const waiting = raw.noPhoto && !raw.img && !shipped ? pendingPhotos[key] : null;
+        const p = shipped
+          ? { ...raw, img: shipped, noPhoto: false }
+          : waiting
+          ? { ...raw, img: waiting.dataUrl, photoPending: true }
+          : raw.noPhoto && !raw.img
+          ? { ...raw, img: noPhotoImage(raw.caption) }
+          : raw;
         if (!USE_REMOTE) return { ...p, folderId: f.id };
         // Firebase mode: Firestore is the source of truth for stock and price.
         // Values left in this browser's old local data are ignored here (and
@@ -270,6 +285,37 @@ export function PhotoStoreProvider({ children }) {
       added: [{ id, img: "", noPhoto: true, caption: String(caption || "").trim(), price: null, hash: null, fileName: null }, ...patch.added],
     }));
     return id;
+  }
+
+  // Picks a picture for a product that has none. It shows here at once; "Download photo files"
+  // then gives the file to add under public/assets/folders/ so that customers see it too.
+  async function setItemPhoto(folderId, photoId, file) {
+    const folder = BASE_FOLDERS.find((f) => f.id === folderId);
+    const photo = folders.find((f) => f.id === folderId)?.photos.find((x) => x.id === photoId);
+    if (!folder || !photo) return { ok: false, code: "not_found" };
+    let dataUrl;
+    try { dataUrl = await shrinkImage(file); } catch { return { ok: false, code: "not_image" }; }
+    const next = {
+      ...readPending(),
+      [`${folderId}:${photoId}`]: {
+        folderId,
+        photoId,
+        folderSlug: folder.slug,
+        caption: photo.caption || "",
+        fileName: photoFileName(photo.caption, photoId),
+        dataUrl,
+      },
+    };
+    const saved = writePending(next);
+    setPendingPhotos(next);
+    return saved ? { ok: true } : { ok: true, notSaved: true };
+  }
+
+  function discardPendingPhoto(folderId, photoId) {
+    const next = { ...readPending() };
+    delete next[`${folderId}:${photoId}`];
+    writePending(next);
+    setPendingPhotos(next);
   }
 
   function updateCaption(folderId, photoId, caption) {
@@ -563,6 +609,9 @@ export function PhotoStoreProvider({ children }) {
         adjustStockBatch,
         receivePurchaseBill,
         addNewItem,
+        setItemPhoto,
+        discardPendingPhoto,
+        pendingPhotos,
         deletePhoto,
         deletePhotos,
         restorePhoto,
