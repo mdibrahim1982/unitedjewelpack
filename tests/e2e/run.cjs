@@ -472,6 +472,7 @@ const check = (name, ok, extra = "") => {
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem("ujp_photo_patches") || "{}"); p["backup-ring-boxes"] = { deletedIds: [], edits: {}, prices: {}, stock: {}, added: [{ id: "bak-t1", img: "/x.jpg", caption: "Backed Up Ring", price: 5, stock: 0, fromFolderId: "ring-boxes" }] }; localStorage.setItem("ujp_photo_patches", JSON.stringify(p)); });
   await adminTab("Prices");
   check("the Prices tab opens the form", (await page.locator('[data-testid="admin-pricing"]').count()) === 1);
+  check("Prices > Folder starts on All and lists products of several folders", (await page.locator('[data-testid="pr-folder"]').inputValue()) === "" && /^All/.test(await page.locator('[data-testid="pr-folder"] option').first().innerText()) && (await page.locator('[data-testid="pr-item"] .pr-folder-tag').evaluateAll((els) => new Set(els.map((e) => e.textContent)).size)) > 1);
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   check("the folder's backup product is in the same list (no separate Backup choice or label)", (await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).count()) === 1 && (await page.locator(".pr-badge").count()) === 0 && !/backup/i.test(await page.locator('[data-testid="admin-pricing"] form').innerText()));
   // base price → both prices are worked out
@@ -690,6 +691,12 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-paste").fill("Emerald Diamond Box\t1\t4\t600");
   await pbl("pb-paste-add").click(); await page.waitForTimeout(100);
   check("pasted rows are added", (await pbl("pb-row").count()) === 2 && (await pbl("pb-name").nth(1).inputValue()) === "Emerald Diamond Box");
+  const whAfterAdd = await ls("ujp_wholesale_v1");
+  const emeraldKey = Object.keys(whAfterAdd || {}).find((k) => whAfterAdd[k].base === 4 && k !== "ring-boxes:2");
+  check("Add these rows puts the matched item's base price (4) in the Prices tab data and says so", !!emeraldKey && /Base prices of 1 matched/.test(await pbl("pb-message").innerText()), JSON.stringify(whAfterAdd));
+  await pbl("pb-paste-cancel").click(); await page.waitForTimeout(200);
+  const whAfterCancel = await ls("ujp_wholesale_v1");
+  check("Cancel removes the added rows and puts the old base price back", (await pbl("pb-row").count()) === 1 && (await pbl("pb-name").first().inputValue()) === "" && !(whAfterCancel && whAfterCancel[emeraldKey] && whAfterCancel[emeraldKey].base === 4), JSON.stringify(whAfterCancel));
   // ---- reading the bill picture (OCR is replaced by a stub that returns fixed text) ----
   console.log("\n21. Purchase bill: automatic reading, new items without a photo");
   const stubOcr = (text) => page.evaluate((text) => {

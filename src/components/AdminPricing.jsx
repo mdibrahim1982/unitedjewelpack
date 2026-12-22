@@ -29,7 +29,7 @@ export default function AdminPricing() {
   const { unitPriceOf, hasOwnPrice } = usePricing();
   const { wholesaleOf, baseOf, setWholesaleMany } = useWholesale();
 
-  const [folderId, setFolderId] = useState(publicFolders[0]?.id || "");
+  const [folderId, setFolderId] = useState(""); // "" = All folders
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState({});
   const [retail, setRetail] = useState("");
@@ -51,16 +51,19 @@ export default function AdminPricing() {
     setWholesale(fmt(result.wholesaleRounded, result.wholesale));
   }, [result, roundIt]);
 
-  const folder = folders.find((f) => f.id === folderId);
-  const backup = folders.find((f) => f.id === `backup-${folderId}`);
-
+  // "" = All folders: every product of every folder, otherwise just the chosen folder
   const rows = useMemo(() => {
     const list = [];
-    for (const p of folder?.photos || []) list.push({ folderId, photo: p, backup: false });
-    if (backup) for (const p of backup.photos) list.push({ folderId: backup.id, photo: p, backup: true });
+    for (const pf of publicFolders) {
+      if (folderId && pf.id !== folderId) continue;
+      const bk = folders.find((f) => f.id === `backup-${pf.id}`);
+      const fname = translateFolderName(lang, pf.slug, pf.name);
+      for (const p of pf.photos) list.push({ folderId: pf.id, photo: p, backup: false, folderName: fname });
+      if (bk) for (const p of bk.photos) list.push({ folderId: bk.id, photo: p, backup: true, folderName: fname });
+    }
     const q = search.trim().toLowerCase();
     return q ? list.filter((r) => String(r.photo.caption || "").toLowerCase().includes(q)) : list;
-  }, [folder, backup, search, folderId]);
+  }, [folders, publicFolders, folderId, search, lang]);
 
   const keyOf = (r) => `${r.folderId}:${r.photo.id}`;
   const picked = rows.filter((r) => selected[keyOf(r)]);
@@ -156,6 +159,7 @@ export default function AdminPricing() {
         <label className="pr-field">
           <span>{t("pr_folder")}</span>
           <select className="field-input" value={folderId} onChange={(e) => changeFolder(e.target.value)} data-testid="pr-folder">
+            <option value="">{t("pr_allFolders")} ({publicFolders.reduce((n, f) => n + f.photos.length + (folders.find((x) => x.id === `backup-${f.id}`)?.photos.length || 0), 0)})</option>
             {publicFolders.map((f) => (
               <option key={f.id} value={f.id}>
                 {translateFolderName(lang, f.slug, f.name)} ({f.photos.length + (folders.find((x) => x.id === `backup-${f.id}`)?.photos.length || 0)})
@@ -221,6 +225,7 @@ export default function AdminPricing() {
                     <td>{r.photo.img && <img className="pr-thumb" src={r.photo.img} alt="" loading="lazy" />}</td>
                     <td>
                       {r.photo.caption || "—"}
+                      {!folderId && <small className="pr-folder-tag"> · {r.folderName}</small>}
                     </td>
                     <td data-testid="pr-base-cell">{bs !== null ? formatMoney(bs) : <span className="pr-none">—</span>}</td>
                     <td>{hasOwnPrice(r.photo) ? formatMoney(unitPriceOf(r.photo)) : <span className="pr-none">{t("pr_notSet")}</span>}</td>

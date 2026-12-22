@@ -39,6 +39,7 @@ export default function AdminPurchaseBill() {
   const [ocrText, setOcrText] = useState("");
   const ocrSeq = useRef(0);
   const [saveBase, setSaveBase] = useState(false);
+  const [baseUndo, setBaseUndo] = useState({}); // base prices before "Add these rows" changed them
   const [fitting, setFitting] = useState(readFittingTable);
   const changeFitting = (next) => { setFitting(next); saveFittingTable(next); };
   const nextId = useRef(1);
@@ -131,7 +132,38 @@ export default function AdminPurchaseBill() {
       return [...kept, ...parsed.rows.map((p) => newRow(p))];
     });
     setPasteText("");
-    setMessage(null);
+    // Items already in the catalogue get their new base price (bill rate + fitting) in the Prices tab
+    // right away. What they had before is remembered, so Cancel can put it back.
+    const table = mergeTables(deriveFromBill(parsed.rows.map((r) => ({ name: r.name, perGr: ratePerPiece(r.rate) === null ? 0 : ratePerPiece(r.rate) * 144 }))), fitting);
+    const updates = [];
+    for (const r of parsed.rows) {
+      const m = matchProduct(r.name, products);
+      const base = baseWithFitting(ratePerPiece(r.rate), m.status === "exact" ? m.product.name : r.name, table);
+      if (m.status === "exact" && base !== null) updates.push({ folderId: m.product.folderId, photoId: m.product.photoId, key: m.product.key, base });
+    }
+    if (updates.length) {
+      setBaseUndo((prev) => {
+        const next = { ...prev };
+        for (const u of updates) if (!(u.key in next)) next[u.key] = { folderId: u.folderId, photoId: u.photoId, before: baseOf(u.folderId, u.photoId) };
+        return next;
+      });
+      setWholesaleMany(updates.map(({ folderId, photoId, base }) => ({ folderId, photoId, base })));
+      setMessage({ kind: "ok", text: t("pb_basesUpdated", { n: updates.length }) });
+    } else {
+      setMessage(null);
+    }
+  }
+
+  // Cancel: remove what "Add these rows" put on the form and put the base prices back
+  function cancelPasted() {
+    const undo = Object.values(baseUndo);
+    if (undo.length) setWholesaleMany(undo.map((u) => ({ folderId: u.folderId, photoId: u.photoId, base: u.before })));
+    setBaseUndo({});
+    setRows([newRow()]);
+    setPasteText("");
+    setPrintedTotal("");
+    setBillNo("");
+    setMessage({ kind: "ok", text: t("pb_cancelled") });
   }
   const addPasted = () => addFromText(pasteText);
   async function loadTextFile(e) {
@@ -232,6 +264,7 @@ export default function AdminPurchaseBill() {
       });
       return;
     }
+    setBaseUndo({}); // the bill is final now: nothing left to cancel
     if (billFitting.length) changeFitting(mergeTables(billFitting, fitting)); // remember the charges for the next bill
     if (saveBase) {
       await setWholesaleMany(
@@ -299,6 +332,9 @@ export default function AdminPurchaseBill() {
             <div className="pb-paste-actions">
               <button type="button" className="btn btn-solid btn-sm" data-testid="pb-paste-add" onClick={addPasted}>
                 {t("pb_pasteAdd")}
+              </button>
+              <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-paste-cancel" onClick={cancelPasted} disabled={!pasteText && !rows.some((r) => r.name || r.qty || r.rate || r.amount)}>
+                {t("pb_cancel")}
               </button>
               <label className="btn btn-ghost btn-sm pb-upload">
                 📄 {t("pb_textFile")}

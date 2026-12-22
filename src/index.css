@@ -1560,3 +1560,4 @@ header.site.banner::after{ display:none; }
 .pb-fitting summary{ cursor:pointer; font-weight:600; }
 .pb-fit-row{ display:flex; gap:8px; align-items:center; margin:6px 0; flex-wrap:wrap; }
 .pb-fit-row .field-input{ width:110px; }
+.pr-folder-tag{ color:#888; font-size:11px; }
