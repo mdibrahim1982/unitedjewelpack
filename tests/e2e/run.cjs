@@ -824,6 +824,23 @@ const check = (name, ok, extra = "") => {
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);
+  // ---- the Stock list shows one folder at a time ----
+  const sections = async () => (await page.locator(".admin-inventory-table").count());
+  const rowCount = () => page.locator(".admin-inventory-table tbody tr").count();
+  const folderOptsInv = await page.locator('[data-testid="inv-folder"] option').evaluateAll((o) => o.map((x) => x.value));
+  await page.selectOption('[data-testid="inv-folder"]', folderOptsInv[1]); await page.waitForTimeout(150);
+  const oneFolderRows = await rowCount();
+  await page.selectOption('[data-testid="inv-folder"]', "__all"); await page.waitForTimeout(150);
+  const allRowsN = await rowCount();
+  check("the Stock list has a Folder dropdown: one folder shows fewer rows than All folders", folderOptsInv[0] === "__all" && oneFolderRows > 0 && oneFolderRows < allRowsN, oneFolderRows + " vs " + allRowsN);
+  await page.selectOption('[data-testid="inv-folder"]', folderOptsInv[1]); await page.selectOption('[data-testid="inv-state"]', "out"); await page.waitForTimeout(150);
+  const outRows = await rowCount();
+  await page.selectOption('[data-testid="inv-state"]', "in"); await page.waitForTimeout(150);
+  const inRows = await rowCount();
+  check("the Show filter splits a folder into in-stock and out-of-stock items", outRows + inRows === oneFolderRows, [outRows, inRows, oneFolderRows].join(","));
+  await page.selectOption('[data-testid="inv-state"]', "all"); await page.fill(".admin-inventory-search input", "Brand New"); await page.waitForTimeout(150);
+  check("a search looks through every folder, whatever folder is picked", (await rowCount()) >= 1 && (await page.locator('[data-testid="inv-search-note"]').count()) === 1);
+  await page.fill(".admin-inventory-search input", ""); await page.selectOption('[data-testid="inv-folder"]', "__all"); await page.waitForTimeout(150);
   // ---- start from zero: set every item's stock to 0 ----
   check("the Stock section says how many items still have stock", /item\(s\) still have stock/.test(await page.locator('[data-testid="inv-zero-summary"]').innerText()));
   await page.locator('[data-testid="inv-zero-btn"]').click(); await page.waitForTimeout(150);

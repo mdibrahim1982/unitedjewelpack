@@ -28,6 +28,8 @@ export default function AdminInventory() {
   const [errorByRow, setErrorByRow] = useState({});
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [section, setSection] = useState("stock"); // "stock" | "bill"
+  const [folderFilter, setFolderFilter] = useState(""); // "" = first folder, "__all" = every folder
+  const [stateFilter, setStateFilter] = useState("all"); // all | in | out | reserved
   const [zeroAsk, setZeroAsk] = useState(false);
   const [zeroMsg, setZeroMsg] = useState(null);
 
@@ -36,13 +38,25 @@ export default function AdminInventory() {
   );
 
   const trimmedQuery = searchQuery.trim().toLowerCase();
-  const rows = trimmedQuery
-    ? allRows.filter(({ folder, photo }) =>
-        `${photo.caption || ""} ${folder.name}`
-          .toLowerCase()
-          .includes(trimmedQuery)
-      )
-    : allRows;
+  // The list shows one folder at a time (pick "All folders" for everything), optionally only items in
+  // a given state. A search looks through every folder so nothing is hidden by the dropdown.
+  const folderPicked = folderFilter === "" ? publicFolders[0]?.id || "" : folderFilter;
+  const stateOf = ({ folder, photo }) => {
+    const stock = Number(photo.stock) || 0;
+    const reserved = reservedOf(rowKey(folder.id, photo.id));
+    return { stock, reserved };
+  };
+  const rows = allRows.filter((r) => {
+    if (trimmedQuery) {
+      return `${r.photo.caption || ""} ${r.folder.name}`.toLowerCase().includes(trimmedQuery);
+    }
+    if (folderPicked !== "__all" && r.folder.id !== folderPicked) return false;
+    const { stock, reserved } = stateOf(r);
+    if (stateFilter === "in") return stock > 0;
+    if (stateFilter === "out") return stock <= 0;
+    if (stateFilter === "reserved") return reserved > 0;
+    return true;
+  });
 
   // Categorized by folder — Ring Boxes, Kammal Boxes, etc. — each as its
   // own section, in the same order folders appear elsewhere in the admin.
@@ -327,6 +341,29 @@ export default function AdminInventory() {
           onConfirm={zeroAll}
         />
       )}
+
+      <div className="inv-filters" data-testid="inv-filters">
+        <label className="pb-field">
+          <span>{t("invFolder")}</span>
+          <select className="field-input" value={folderPicked} data-testid="inv-folder" onChange={(e) => setFolderFilter(e.target.value)}>
+            <option value="__all">{t("invAllFolders")} ({allRows.length})</option>
+            {publicFolders.map((f) => (
+              <option key={f.id} value={f.id}>{translateFolderName(lang, f.slug, f.name)} ({f.photos.length})</option>
+            ))}
+          </select>
+        </label>
+        <label className="pb-field">
+          <span>{t("invShow")}</span>
+          <select className="field-input" value={stateFilter} data-testid="inv-state" onChange={(e) => setStateFilter(e.target.value)}>
+            <option value="all">{t("invShowAll")}</option>
+            <option value="in">{t("invShowIn")}</option>
+            <option value="out">{t("invShowOut")}</option>
+            <option value="reserved">{t("invShowReserved")}</option>
+          </select>
+        </label>
+      </div>
+      {trimmedQuery && <p className="admin-note" data-testid="inv-search-note">{t("invSearchAll")}</p>}
+      {rows.length === 0 && <p className="admin-note" data-testid="inv-none">{t("invNone")}</p>}
 
       <div className="admin-folder-search admin-inventory-search">
         <span className="admin-search-icon" aria-hidden="true">
