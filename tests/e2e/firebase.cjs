@@ -376,8 +376,13 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("Flower Zero Blue: 320 per GR = 2.22 + Zero fitting 40 per GR (0.30) = base 2.52; the Fitting lines themselves get no fitting; Jazz Kamal Red keeps 4.95", (() => { const g = (c) => { const it = newItems.find((x) => x.caption === c); return it && all2[`wholesalePrices/ring-boxes:${it.id}`].data.base; }; return g("Flower Zero Blue") === 2.52 && g("Zero Fitting") === 0.28 && g("Jazz Kamal Red") === 4.95; })());
   // ---- delete the bill and roll the stock back (one transaction) ----
   await page.locator('[data-testid="pb-rollback"]').first().click(); await page.waitForTimeout(200);
-  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(1500);
+  check("the delete dialog offers to also move the 17 items the bill created to Backup (ticked)", /17 item/.test(await page.locator('[data-testid="pb-also-items"]').innerText()) && await page.locator('[data-testid="pb-also-items"] input').isChecked());
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const all3 = await dump();
+  const madeIds = bill426.rows.map((r) => r.key.split(":")[1]).filter((id) => id.startsWith("new-"));
+  const inPublic = Object.entries(all3).filter(([k]) => k.startsWith("catalog/")).flatMap(([, v]) => (v.data.added || []).map((x) => x.id));
+  const inBackup = Object.entries(all3).filter(([k]) => k.startsWith("catalogBackup/")).flatMap(([, v]) => v.data.added || []);
+  check("the 17 items created by the bill are no longer in the folders and sit in Backup instead, still as no-photo items", madeIds.length === 17 && madeIds.every((id) => !inPublic.includes(id)) && inBackup.filter((x) => x.noPhoto === true && x.img === "").length === 17, JSON.stringify([inPublic.length, inBackup.length]));
   check("rolling bill 426 back deletes the bill document and takes all 22032 pieces out again", !all3["purchaseBills/2026-12-19_426"] && bill426.rows.every((r) => all3[`inventory/${r.key}`].data.physical === 0), Object.keys(all3).filter((k) => k.startsWith("purchaseBills")).join(","));
   await logout();
 

@@ -26,9 +26,10 @@ const money = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maxim
 // product, checks the figures, and "Apply to stock" adds the pieces once.
 export default function AdminPurchaseBill() {
   const { t, lang } = useLanguage();
-  const { publicFolders, receivePurchaseBill, rollbackPurchaseBill, addNewItem, updatePrice } = usePhotoStore();
+  const { publicFolders, receivePurchaseBill, rollbackPurchaseBill, deletePhotos, addNewItem, updatePrice } = usePhotoStore();
   const [suggestFor, setSuggestFor] = useState(null); // id of the row whose item-name suggestions are showing
-  const [rollbackFor, setRollbackFor] = useState(null); // an applied bill the admin is about to delete
+  const [rollbackFor, setRollbackFor] = useState(null);
+  const [alsoItems, setAlsoItems] = useState(true); // when deleting a bill: also move the items it created to Backup // an applied bill the admin is about to delete
   const [madeItems, setMadeItems] = useState([]); // items created by the last bill, so photos can be added
   const { baseOf, setWholesaleMany } = useWholesale();
 
@@ -36,7 +37,7 @@ export default function AdminPurchaseBill() {
   const [billNo, setBillNo] = useState("");
   const [printedTotal, setPrintedTotal] = useState("");
   const [qtyUnit, setQtyUnit] = useState("gr");
-  const [newFolderId, setNewFolderId] = useState(publicFolders[0]?.id || "");
+  const newFolderId = publicFolders[0]?.id || ""; // a new item goes to the first folder until its own folder is picked in its row
   const [ocr, setOcr] = useState({ state: "idle", progress: 0 }); // idle | reading | done | failed
   const [ocrText, setOcrText] = useState("");
   const ocrSeq = useRef(0);
@@ -172,15 +173,40 @@ export default function AdminPurchaseBill() {
     }
   }
 
+  // items this bill created (no photo yet) that nothing else needs: no stock left after the rollback, not on another bill
+  function itemsMadeBy(bill) {
+    if (!bill) return [];
+    const onOtherBills = new Set(history.filter((h) => h.id !== bill.id).flatMap((h) => (h.rows || []).map((r) => r.key)));
+    const out = [];
+    const seen = new Set();
+    for (const r of bill.rows || []) {
+      const i = String(r.key).indexOf(":");
+      const folderId = String(r.key).slice(0, i);
+      const photoId = String(r.key).slice(i + 1);
+      if (!photoId.startsWith("new-") || seen.has(r.key) || onOtherBills.has(r.key)) continue;
+      seen.add(r.key);
+      const photo = publicFolders.find((f) => f.id === folderId)?.photos.find((x) => String(x.id) === photoId);
+      if (!photo || !(photo.noPhoto || photo.photoPending)) continue;
+      const pieces = (bill.rows || []).filter((x) => x.key === r.key).reduce((n, x) => n + (x.pieces || 0), 0);
+      if ((Number(photo.stock) || 0) - pieces > 0) continue;
+      out.push({ folderId, photoId });
+    }
+    return out;
+  }
+
   async function doRollback() {
     const bill = rollbackFor;
     setRollbackFor(null);
     if (!bill) return;
+    const toMove = alsoItems ? itemsMadeBy(bill) : [];
     setBusy(true);
     const r = await rollbackPurchaseBill(bill.id);
     setBusy(false);
     if (r.ok) {
-      setMessage({ kind: "ok", text: t("pb_rolledBack", { no: bill.billNo }) });
+      const byFolder = new Map();
+      for (const m of toMove) byFolder.set(m.folderId, [...(byFolder.get(m.folderId) || []), m.photoId]);
+      for (const [folderId, ids] of byFolder) deletePhotos(folderId, ids);
+      setMessage({ kind: "ok", text: t("pb_rolledBack", { no: bill.billNo }) + (toMove.length ? " " + t("pb_rolledBackItems", { n: toMove.length }) : "") });
       setHistory(await listPurchaseBills());
     } else {
       setMessage({ kind: "error", text: r.code === "cannot_rollback" ? t("pb_err_rollback", { name: r.name, n: r.short }) : t("pb_err_rollbackOther") });
@@ -392,14 +418,6 @@ export default function AdminPurchaseBill() {
                 <option value="pc">{t("pb_unitPc")}</option>
               </select>
             </label>
-            <label className="pb-field">
-              <span>{t("pb_newFolder")}</span>
-              <select className="field-input" value={newFolderId} data-testid="pb-newfolder" onChange={(e) => setNewFolderId(e.target.value)}>
-                {publicFolders.map((f) => (
-                  <option key={f.id} value={f.id}>{translateFolderName(lang, f.slug, f.name)}</option>
-                ))}
-              </select>
-            </label>
           </div>
 
 
@@ -600,8 +618,10 @@ export default function AdminPurchaseBill() {
                   return (
                     <li key={`${m.folderId}:${m.photoId}`} data-testid="pb-made-item">
                       <img src={photo.img} alt="" />
-                      <span>{photo.caption}</span>
-                      <ItemPhotoButton folderId={m.folderId} photo={photo} testId="pb-photo-add" />
+                      <div className="ph-created-text">
+                        <span>{photo.caption}</span>
+                        <ItemPhotoButton folderId={m.folderId} photo={photo} testId="pb-photo-add" />
+                      </div>
                     </li>
                   );
                 })}
@@ -636,7 +656,17 @@ export default function AdminPurchaseBill() {
       {rollbackFor && (
         <ConfirmDialog
           title={t("pb_rollbackTitle")}
-          message={t("pb_rollbackMsg", { no: rollbackFor.billNo, date: rollbackFor.billDate, pcs: rollbackFor.rows.reduce((n, r) => n + (r.pieces || 0), 0) })}
+          message={
+            <>
+              {t("pb_rollbackMsg", { no: rollbackFor.billNo, date: rollbackFor.billDate, pcs: rollbackFor.rows.reduce((n, r) => n + (r.pieces || 0), 0) })}
+              {itemsMadeBy(rollbackFor).length > 0 && (
+                <label className="pb-also" data-testid="pb-also-items">
+                  <input type="checkbox" checked={alsoItems} onChange={(e) => setAlsoItems(e.target.checked)} />
+                  <span>{t("pb_rbRemoveItems", { n: itemsMadeBy(rollbackFor).length })}</span>
+                </label>
+              )}
+            </>
+          }
           cancelLabel={t("cancel")}
           okLabel={t("pb_rollback")}
           onCancel={() => setRollbackFor(null)}

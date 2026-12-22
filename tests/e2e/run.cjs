@@ -814,7 +814,6 @@ const check = (name, ok, extra = "") => {
   const folderOpts = await pbl("pb-rowfolder").first().locator("option").evaluateAll((o) => o.map((x) => x.value));
   check("every new item has its own folder choice next to it", (await pbl("pb-rowfolder").count()) === 17 && folderOpts.length >= 2);
   await pbl("pb-rowfolder").nth(3).selectOption(folderOpts[1]); // N. Inox 1X4 Cream → another folder
-  await pbl("pb-newfolder").selectOption(folderOpts[0]);
   await pbl("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const pAll = await patches();

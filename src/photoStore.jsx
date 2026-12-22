@@ -533,7 +533,9 @@ export function PhotoStoreProvider({ children }) {
           ...patch.added,
           ...photosToBackup.map((photo, i) => ({
             id: bakIds[i],
-            img: photo.img,
+            // a product that never had a photo stays "no photo" in Backup (its name card is drawn, not stored)
+            img: photo.noPhoto ? "" : photo.img,
+            ...(photo.noPhoto ? { noPhoto: true } : {}),
             caption: photo.caption,
             price: photo.price ?? null,
             hash: photo.hash ?? null,
@@ -613,7 +615,8 @@ export function PhotoStoreProvider({ children }) {
           ...patch.added,
           ...photos.map((photo, i) => ({
             id: ids[i],
-            img: photo.img,
+            img: photo.noPhoto ? "" : photo.img,
+            ...(photo.noPhoto ? { noPhoto: true } : {}),
             caption: photo.caption,
             price: photo.price ?? null,
             hash: photo.hash ?? null,
