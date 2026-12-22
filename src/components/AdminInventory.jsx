@@ -28,6 +28,8 @@ export default function AdminInventory() {
   const [errorByRow, setErrorByRow] = useState({});
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [section, setSection] = useState("stock"); // "stock" | "bill"
+  const [zeroAsk, setZeroAsk] = useState(false);
+  const [zeroMsg, setZeroMsg] = useState(null);
 
   const allRows = publicFolders.flatMap((folder) =>
     folder.photos.map((photo) => ({ folder, photo }))
@@ -246,6 +248,29 @@ export default function AdminInventory() {
     resetDamageMode(key);
   }
 
+  // "Start from zero": every item with stock goes to 0 — except what approved orders have reserved,
+  // which can never be taken out from under them.
+  const withStock = allRows.filter(({ photo }) => (Number(photo.stock) || 0) > 0);
+  const totalPcs = withStock.reduce((n, { photo }) => n + (Number(photo.stock) || 0), 0);
+  const heldBack = withStock.filter(({ folder, photo }) => reservedOf(rowKey(folder.id, photo.id)) > 0);
+
+  function zeroAll() {
+    setZeroAsk(false);
+    let n = 0;
+    const stuck = [];
+    for (const { folder, photo } of withStock) {
+      const reserved = reservedOf(rowKey(folder.id, photo.id));
+      updateStock(folder.id, photo.id, reserved);
+      if (reserved > 0) stuck.push(`${photo.caption} (${reserved})`);
+      else n += 1;
+    }
+    setZeroMsg(
+      stuck.length
+        ? { kind: "error", text: t("zeroAllDoneSome", { n, m: stuck.length, list: stuck.slice(0, 8).join(", ") + (stuck.length > 8 ? " …" : "") }) }
+        : { kind: "ok", text: t("zeroAllDone", { n }) }
+    );
+  }
+
   return (
     <div className="admin-inventory">
       <div className="inv-sections" role="tablist">
@@ -275,6 +300,33 @@ export default function AdminInventory() {
       ) : (
       <>
       <p className="admin-note">{t("inventoryNote")}</p>
+
+      <div className="inv-zero" data-testid="inv-zero">
+        {withStock.length === 0 ? (
+          <p className="pb-ok" data-testid="inv-zero-ok">{t("zeroAllNone")}</p>
+        ) : (
+          <>
+            <p className="admin-note" data-testid="inv-zero-summary">
+              {t("zeroAllSummary", { n: withStock.length, pcs: totalPcs })}
+              {heldBack.length > 0 ? " " + t("zeroAllHeld", { m: heldBack.length }) : ""}
+            </p>
+            <button type="button" className="btn btn-ghost btn-sm" data-testid="inv-zero-btn" onClick={() => setZeroAsk(true)}>
+              {t("zeroAllBtn")}
+            </button>
+          </>
+        )}
+        {zeroMsg && <p className={zeroMsg.kind === "ok" ? "pb-ok" : "pb-bad"} role="status" data-testid="inv-zero-msg">{zeroMsg.text}</p>}
+      </div>
+      {zeroAsk && (
+        <ConfirmDialog
+          title={t("zeroAllTitle")}
+          message={t("zeroAllConfirm", { n: withStock.length, pcs: totalPcs })}
+          cancelLabel={t("cancel")}
+          okLabel={t("zeroAllOk")}
+          onCancel={() => setZeroAsk(false)}
+          onConfirm={zeroAll}
+        />
+      )}
 
       <div className="admin-folder-search admin-inventory-search">
         <span className="admin-search-icon" aria-hidden="true">

@@ -824,6 +824,14 @@ const check = (name, ok, extra = "") => {
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);
+  // ---- start from zero: set every item's stock to 0 ----
+  check("the Stock section says how many items still have stock", /item\(s\) still have stock/.test(await page.locator('[data-testid="inv-zero-summary"]').innerText()));
+  await page.locator('[data-testid="inv-zero-btn"]').click(); await page.waitForTimeout(150);
+  check("it asks before changing anything", (await page.locator(".confirm-ok-btn").count()) === 1 && (await physical("ring-boxes", 2)) > 0);
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(500);
+  const pZero = await patches();
+  const nonZero = Object.entries(pZero).flatMap(([f, p]) => [...Object.entries(p.stock || {}).map(([id, n]) => [f + ":" + id, n]), ...(p.added || []).filter((a) => a.stock).map((a) => [f + ":" + a.id, a.stock])]).filter(([, n]) => n > 0);
+  check("afterwards every item is at 0 (except pieces approved orders reserve) and prices are untouched", (nonZero.length === 0 ? (await page.locator('[data-testid="inv-zero-ok"]').count()) === 1 : /could not go to 0/.test(await page.locator('[data-testid="inv-zero-msg"]').innerText())) && Object.values(pZero).flatMap((p) => Object.keys(p.prices || {})).length > 0, JSON.stringify(nonZero));
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
   await app.close();

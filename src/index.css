@@ -1572,3 +1572,4 @@ header.site.banner::after{ display:none; }
 .pb-suggest-item{ display:block; width:100%; text-align:left; background:none; border:0; padding:9px 12px; font:inherit; cursor:pointer; }
 .pb-suggest-item:hover, .pb-suggest-item:focus{ background:#fff3f3; }
 .pb-suggest-item small{ color:#888; }
+.inv-zero{ margin:10px 0 14px; padding:10px 12px; border:1px dashed #e3b4b4; border-radius:10px; background:#fff8f8; display:flex; flex-direction:column; gap:8px; align-items:flex-start; }

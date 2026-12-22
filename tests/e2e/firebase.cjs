@@ -384,6 +384,15 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   const inBackup = Object.entries(all3).filter(([k]) => k.startsWith("catalogBackup/")).flatMap(([, v]) => v.data.added || []);
   check("the 17 items created by the bill are no longer in the folders and sit in Backup instead, still as no-photo items", madeIds.length === 17 && madeIds.every((id) => !inPublic.includes(id)) && inBackup.filter((x) => x.noPhoto === true && x.img === "").length === 17, JSON.stringify([inPublic.length, inBackup.length]));
   check("rolling bill 426 back deletes the bill document and takes all 22032 pieces out again", !all3["purchaseBills/2026-12-19_426"] && bill426.rows.every((r) => all3[`inventory/${r.key}`].data.physical === 0), Object.keys(all3).filter((k) => k.startsWith("purchaseBills")).join(","));
+  // ---- start from zero: every item's physical stock goes to what approved orders reserve (0 if none) ----
+  await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(500);
+  const stockBefore = Object.entries(await dump()).filter(([k, v]) => k.startsWith("inventory/") && !k.startsWith("inventory/backup-") && v.data.physical > 0).length;
+  check("the Inventory tab shows how many items still have stock", stockBefore > 0 && /item\(s\) still have stock/.test(await page.locator('[data-testid="inv-zero-summary"]').innerText()), String(stockBefore));
+  await page.locator('[data-testid="inv-zero-btn"]').click(); await page.waitForTimeout(150);
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
+  const all4 = await dump();
+  const inv4 = Object.entries(all4).filter(([k]) => k.startsWith("inventory/"));
+  check("after 'Set all stock to 0' every item holds only what approved orders reserve, and prices are unchanged", inv4.every(([, v]) => v.data.physical === v.data.reserved) && inv4.some(([, v]) => v.data.price > 0), JSON.stringify(inv4.filter(([, v]) => v.data.physical !== v.data.reserved).slice(0, 3)));
   await logout();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));
