@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { readFittingTable, fittingFor, baseWithFitting } from "../fittingCharges";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { usePricing, parsePrice, formatMoney } from "../pricingStore";
@@ -41,10 +42,14 @@ export default function AdminPricing() {
   const [base, setBase] = useState("");
   const [formula, setFormula] = useState(readFormula);
   const [roundIt, setRoundIt] = useState(true);
+  const [addFit, setAddFit] = useState(false); // typed base is the bill rate: add each item's own fitting
+  const skipCalc = useRef(null); // base text just filled in from a product: leave its saved prices alone
   const result = useMemo(() => computePrices({ ...formula, cost: base }), [formula, base]);
 
   // whenever the base price (or the formula) changes, the two price boxes are filled in
   useEffect(() => {
+    if (skipCalc.current !== null && skipCalc.current === base) { skipCalc.current = null; return; }
+    skipCalc.current = null;
     if (!result.ok) return;
     const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
     setRetail(fmt(result.retailRounded, result.retail));
@@ -72,6 +77,23 @@ export default function AdminPricing() {
     setFolderId(id);
     setSelected({});
     setSearch("");
+    setMessage(null);
+  }
+  // ticking one product fills the boxes at the bottom with the prices it already has
+  function toggleRow(r, on) {
+    const k = keyOf(r);
+    setSelected((sel) => ({ ...sel, [k]: on }));
+    if (!on) return;
+    const b = baseOf(r.folderId, r.photo.id);
+    const w = wholesaleOf(r.folderId, r.photo.id);
+    const rt = hasOwnPrice(r.photo) ? unitPriceOf(r.photo) : null;
+    if (b === null && w === null && rt === null) return;
+    const bs = b === null ? "" : String(b);
+    if (bs !== base) skipCalc.current = bs;
+    setBase(bs);
+    setRetail(rt === null ? "" : String(rt));
+    setWholesale(w === null ? "" : String(w));
+    setAddFit(false);
     setMessage(null);
   }
   function selectAllShown() {
@@ -106,13 +128,29 @@ export default function AdminPricing() {
   async function apply(e) {
     e.preventDefault();
     if (busy) return;
-    if (baseText === "" && retailText === "" && wholesaleText === "") return setMessage({ type: "error", text: t("pr_errEmpty") });
-    if ((baseText !== "" && baseNum === null) || (retailText !== "" && retailNum === null) || (wholesaleText !== "" && wholesaleNum === null)) {
+    if (addFit && (baseText === "" || baseNum === null)) return setMessage({ type: "error", text: t("pr_errFitBase") });
+    if (!addFit && baseText === "" && retailText === "" && wholesaleText === "") return setMessage({ type: "error", text: t("pr_errEmpty") });
+    if (!addFit && ((baseText !== "" && baseNum === null) || (retailText !== "" && retailNum === null) || (wholesaleText !== "" && wholesaleNum === null))) {
       return setMessage({ type: "error", text: t("pr_errPrice") });
     }
     if (picked.length === 0) return setMessage({ type: "error", text: t("pr_errNone") });
     setBusy(true);
     try {
+      if (addFit) {
+        // each item: base = typed rate + its own fitting, retail and wholesale from the formula
+        const table = readFittingTable();
+        const plan = picked.map((r) => {
+          const b = baseWithFitting(baseNum, r.photo.caption, table);
+          const c = computePrices({ ...formula, cost: b });
+          return { r, b, c };
+        });
+        if (plan.some((x) => !x.c.ok)) return setMessage({ type: "error", text: t("pr_errPrice") });
+        const pick = (c, k) => (roundIt ? c[k + "Rounded"] : Math.round(c[k] * 100) / 100);
+        plan.forEach((x) => updatePrice(x.r.folderId, x.r.photo.id, pick(x.c, "retail")));
+        const res = await setWholesaleMany(plan.map((x) => ({ folderId: x.r.folderId, photoId: x.r.photo.id, price: pick(x.c, "wholesale"), base: x.b })));
+        setMessage(res && res.ok ? { type: "ok", text: t("pr_appliedFit", { n: plan.length }) } : { type: "error", text: t("pr_errSave") });
+        return;
+      }
       if (retailNum !== null) picked.forEach((r) => updatePrice(r.folderId, r.photo.id, retailNum));
       let ok = true;
       if (wholesaleNum !== null || baseNum !== null) {
@@ -220,7 +258,7 @@ export default function AdminPricing() {
                 return (
                   <tr key={k} className={selected[k] ? "pr-row-on" : ""} data-testid="pr-item">
                     <td>
-                      <input type="checkbox" checked={!!selected[k]} onChange={(e) => setSelected((s) => ({ ...s, [k]: e.target.checked }))} aria-label={r.photo.caption || ""} />
+                      <input type="checkbox" checked={!!selected[k]} onChange={(e) => toggleRow(r, e.target.checked)} aria-label={r.photo.caption || ""} />
                     </td>
                     <td>{r.photo.img && <img className="pr-thumb" src={r.photo.img} alt="" loading="lazy" />}</td>
                     <td>
@@ -251,14 +289,29 @@ export default function AdminPricing() {
             </label>
             <label className="pr-field">
               <span>{t("pr_retail")}</span>
-              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} placeholder="0" data-testid="pr-retail" />
+              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} placeholder="0" data-testid="pr-retail" disabled={addFit} />
             </label>
             <label className="pr-field">
               <span>{t("pr_wholesale")}</span>
-              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => setWholesale(e.target.value)} placeholder="0" data-testid="pr-wholesale" />
+              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => setWholesale(e.target.value)} placeholder="0" data-testid="pr-wholesale" disabled={addFit} />
             </label>
           </div>
-          {wholesaleAboveRetail && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
+          <label className="pr-check pr-fit" data-testid="pr-fit">
+            <input type="checkbox" checked={addFit} data-testid="pr-addfit" onChange={(e) => setAddFit(e.target.checked)} />
+            <span>{t("pr_addFit")}</span>
+          </label>
+          {addFit && (
+            <p className="pr-hint" data-testid="pr-fit-hint">
+              {picked.length === 0
+                ? t("pr_fitPickFirst")
+                : picked.slice(0, 6).map((r) => {
+                    const f = fittingFor(r.photo.caption, readFittingTable());
+                    const b = baseNum === null ? null : baseWithFitting(baseNum, r.photo.caption, readFittingTable());
+                    return `${r.photo.caption}: ${f ? "+₹" + f.perPiece.toFixed(2) : t("pr_noFit")}${b === null ? "" : " → ₹" + b.toFixed(2)}`;
+                  }).join(" · ") + (picked.length > 6 ? ` · +${picked.length - 6}` : "")}
+            </p>
+          )}
+          {wholesaleAboveRetail && !addFit && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
           {message && (
             <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
               {message.text}

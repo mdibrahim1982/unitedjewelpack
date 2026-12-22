@@ -495,6 +495,7 @@ const check = (name, ok, extra = "") => {
   // tick ONE normal product and the backup product, then apply both prices
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check();
   await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).locator("input[type=checkbox]").check();
+  await page.fill('[data-testid="pr-retail"]', "10"); await page.fill('[data-testid="pr-wholesale"]', "7"); // typed after ticking: ticking a product that has prices fills the boxes with them
   check("the button says how many products it will change", /Apply to 2 products/.test(await page.locator('[data-testid="pr-apply"]').innerText()));
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   // the price boxes and the Apply button stay on screen while the long list is scrolled
@@ -517,6 +518,21 @@ const check = (name, ok, extra = "") => {
   const whB = await ls("ujp_wholesale_v1"); const pbB = await patches();
   check("the base price is saved with the wholesale price, and retail is on the folder and backup product", whB[nKey].price === 9.15 && whB[nKey].base === 4.75 && whB["backup-ring-boxes:bak-t1"].base === 4.75 && pbB["ring-boxes"].prices[nId] === 11.7 && pbB["backup-ring-boxes"].added[0].price === 11.7, JSON.stringify(whB));
   check("the list shows the base price column", /₹4\.75/.test(await page.locator('[data-testid="pr-item"]').first().innerText()));
+  // ---- ticking a product that already has prices fills the boxes at the bottom with them ----
+  await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', ""); await page.fill('[data-testid="pr-wholesale"]', "");
+  const firstItem = page.locator('[data-testid="pr-item"]').first();
+  await firstItem.locator("input[type=checkbox]").uncheck(); await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
+  check("ticking a product with prices fills base 4.75, retail 11.7 and wholesale 9.15 (not recalculated over them)", (await page.inputValue('[data-testid="pr-base"]')) === "4.75" && (await page.inputValue('[data-testid="pr-retail"]')) === "11.7" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.15");
+  // ---- fitting charge in the Prices tab ----
+  const cap = (await firstItem.locator("td").nth(2).innerText()).split("·")[0].trim();
+  await page.evaluate((c) => localStorage.setItem("ujp_fitting_charges_v1", JSON.stringify([{ match: c, perGr: 144 }])), cap);
+  await page.locator('[data-testid="pr-addfit"]').check(); await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);
+  check("with the fitting tick box on, the hint shows +₹1.00 and base ₹6.00 for the ticked product and the price boxes are locked", /\+₹1\.00 → ₹6\.00/.test(await page.locator('[data-testid="pr-fit-hint"]').innerText()) && await page.locator('[data-testid="pr-retail"]').isDisabled());
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  const whF = await ls("ujp_wholesale_v1"); const paF = await patches();
+  check("applied: base 6 (rate 5 + fitting 1), wholesale 10.85 and retail 13.85 from the formula", whF[nKey].base === 6 && whF[nKey].price === 10.85 && paF["ring-boxes"].prices[nId] === 13.85, JSON.stringify([whF[nKey], paF["ring-boxes"].prices[nId]]));
+  await page.locator('[data-testid="pr-addfit"]').uncheck(); await page.evaluate(() => localStorage.removeItem("ujp_fitting_charges_v1"));
+  await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300); // put the 4.75 base back for the next steps
   // retail only: wholesale and base stay
   await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', "12"); await page.fill('[data-testid="pr-wholesale"]', "");
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
