@@ -1,6 +1,6 @@
 // Where applied purchase bills are kept (admin only).
 //   Firebase : Firestore `purchaseBills/{date_billno}` — created together with the stock change,
-//              never edited or deleted.
+//              never edited (deleting it is how a bill is rolled back).
 //   Demo     : this browser's localStorage.
 import { USE_REMOTE } from "./backend.js";
 
@@ -19,6 +19,16 @@ export function saveLocalBill(id, record) {
   try {
     const all = readLocalBills();
     all[id] = record;
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function deleteLocalBill(id) {
+  try {
+    const all = readLocalBills();
+    delete all[id];
     localStorage.setItem(LOCAL_KEY, JSON.stringify(all));
   } catch {
     /* ignore */

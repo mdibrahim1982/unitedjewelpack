@@ -374,6 +374,11 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("17 more products exist without photos, each with stock in Firestore", newItems.length === 18 && newItems.every((x) => all2[`inventory/ring-boxes:${x.id}`] && all2[`inventory/ring-boxes:${x.id}`].data.physical > 0));
   check("e.g. N. Inox 1X4 Cream got 432 pcs (3 GR) and base ₹19.75 per piece (18 bill rate + 1.75 fitting: the bill's own Inox 1X4 Fitting line is 250 per GR)", (() => { const it = newItems.find((x) => x.caption === "N. Inox 1X4 Cream"); return it && all2[`inventory/ring-boxes:${it.id}`].data.physical === 432 && all2[`wholesalePrices/ring-boxes:${it.id}`].data.base === 19.75; })());
   check("Flower Zero Blue: 320 per GR = 2.22 + Zero fitting 40 per GR (0.30) = base 2.52; the Fitting lines themselves get no fitting; Jazz Kamal Red keeps 4.95", (() => { const g = (c) => { const it = newItems.find((x) => x.caption === c); return it && all2[`wholesalePrices/ring-boxes:${it.id}`].data.base; }; return g("Flower Zero Blue") === 2.52 && g("Zero Fitting") === 0.28 && g("Jazz Kamal Red") === 4.95; })());
+  // ---- delete the bill and roll the stock back (one transaction) ----
+  await page.locator('[data-testid="pb-rollback"]').first().click(); await page.waitForTimeout(200);
+  await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(1500);
+  const all3 = await dump();
+  check("rolling bill 426 back deletes the bill document and takes all 22032 pieces out again", !all3["purchaseBills/2026-12-19_426"] && bill426.rows.every((r) => all3[`inventory/${r.key}`].data.physical === 0), Object.keys(all3).filter((k) => k.startsWith("purchaseBills")).join(","));
   await logout();
 
   check("no runtime errors in the browser", errs.length === 0, errs.slice(0, 2).join(" | "));

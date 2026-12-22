@@ -3,8 +3,9 @@ import { ALL_FOLDERS as BASE_FOLDERS } from "./data";
 import { USE_REMOTE } from "./backend";
 import { getBackend } from "./firebase/backendFactory";
 import { useRemoteInventory } from "./firebase/RemoteInventory";
-import { setPhysical, setPrice, seedIfMissing, receivePurchaseBill as receiveBillRemote } from "./firebase/ordersRemote";
-import { readLocalBills, saveLocalBill } from "./purchaseBillStore";
+import { setPhysical, setPrice, seedIfMissing, receivePurchaseBill as receiveBillRemote, rollbackPurchaseBill as rollbackBillRemote } from "./firebase/ordersRemote";
+import { readLocalBills, saveLocalBill, deleteLocalBill } from "./purchaseBillStore";
+import { reservedMap } from "./inventoryLedger";
 import { noPhotoImage } from "./noPhoto";
 import { PHOTO_FILES } from "./photoFiles";
 import { readPending, writePending, shrinkImage, photoFileName } from "./pendingPhotos";
@@ -452,6 +453,37 @@ export function PhotoStoreProvider({ children }) {
     return { ok: true };
   }
 
+  // Delete an applied bill and take its pieces out of stock again.
+  // → { ok:true } | { ok:false, code:"not_found" | "cannot_rollback" | "error", name?, short? }
+  async function rollbackPurchaseBill(billId) {
+    if (USE_REMOTE) {
+      try {
+        const { store } = await getBackend();
+        return await rollbackBillRemote(store, billId);
+      } catch {
+        return { ok: false, code: "error" };
+      }
+    }
+    const bill = readLocalBills()[billId];
+    if (!bill) return { ok: false, code: "not_found" };
+    let reserved = {};
+    try { reserved = reservedMap(JSON.parse(localStorage.getItem("ujp_orders") || "[]")); } catch { /* none */ }
+    const take = new Map();
+    for (const r of bill.rows || []) take.set(r.key, (take.get(r.key) || 0) + r.pieces);
+    for (const [key, pieces] of take) {
+      const i = key.indexOf(":");
+      const photo = folders.find((f) => f.id === key.slice(0, i))?.photos.find((x) => String(x.id) === key.slice(i + 1));
+      const have = parseStock(photo?.stock) ?? 0;
+      if (have - pieces < (reserved[key] || 0)) {
+        const name = ((bill.rows || []).find((r) => r.key === key) || {}).name || key;
+        return { ok: false, code: "cannot_rollback", name, short: (reserved[key] || 0) - (have - pieces) };
+      }
+    }
+    adjustStockBatch([...take].map(([key, pieces]) => { const i = key.indexOf(":"); return { folderId: key.slice(0, i), photoId: key.slice(i + 1), delta: -pieces }; }));
+    deleteLocalBill(billId);
+    return { ok: true };
+  }
+
   function deletePhoto(folderId, photoId) {
     deletePhotos(folderId, [photoId]);
   }
@@ -616,6 +648,7 @@ export function PhotoStoreProvider({ children }) {
         updateStock,
         adjustStockBatch,
         receivePurchaseBill,
+        rollbackPurchaseBill,
         addNewItem,
         setItemPhoto,
         discardPendingPhoto,

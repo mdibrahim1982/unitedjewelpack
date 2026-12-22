@@ -145,7 +145,8 @@ await test("purchase bills: admin creates once; never edited, deleted or read by
   const bill = { billNo: "A-1", billDate: "2026-12-21", total: 1125, rows: [{ key: "ring-boxes:1", name: "X", pieces: 300, rate: 3.75, amount: 1125 }], createdAt: "2026-12-21T00:00:00.000Z" };
   await assertSucceeds(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1"), bill));
   await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1"), bill)); // a second write is an update
-  await assertFails(deleteDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1")));
+  await assertFails(deleteDoc(doc(asCustomer(), "purchaseBills/2026-12-21_a-1")));
+  await assertFails(deleteDoc(doc(asRep1(), "purchaseBills/2026-12-21_a-1")));
   await assertSucceeds(getDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1")));
   await assertFails(getDoc(doc(asCustomer(), "purchaseBills/2026-12-21_a-1")));
   await assertFails(getDoc(doc(asRep1(), "purchaseBills/2026-12-21_a-1")));
@@ -153,6 +154,7 @@ await test("purchase bills: admin creates once; never edited, deleted or read by
   await assertFails(setDoc(doc(asRep1(), "purchaseBills/2026-12-21_b-1"), bill));
   await assertFails(setDoc(doc(asAdmin(), "purchaseBills/bad-id"), bill));
   await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_b-2"), { ...bill, extra: 1 }));
+  await assertSucceeds(deleteDoc(doc(asAdmin(), "purchaseBills/2026-12-21_a-1"))); // rolling a bill back
   await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_b-3"), { ...bill, rows: [] }));
 });
 

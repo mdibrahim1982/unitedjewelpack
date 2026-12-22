@@ -49,6 +49,9 @@ export async function createFirebaseStore() {
           set: (path, data, opts = {}) => {
             t.set(ref(path), data, opts);
           },
+          delete: (path) => {
+            t.delete(ref(path));
+          },
         })
       );
     },

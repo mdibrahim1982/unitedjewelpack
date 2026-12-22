@@ -669,9 +669,7 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-add-row").click();
   await pbl("pb-name").nth(1).fill("Emerald Diamond");
   await pbl("pb-qty").nth(1).fill("1"); await pbl("pb-rate").nth(1).fill("4"); await pbl("pb-amount").nth(1).fill("576");
-  check("a partial name is only suggested — Apply stays disabled until it is accepted", (await pbl("pb-use-likely").count()) === 1 && await pbl("pb-apply").isDisabled());
-  await pbl("pb-use-likely").click(); await page.waitForTimeout(100);
-  check("…then it is matched", /Emerald Diamond Box/.test(await pbl("pb-match").nth(1).innerText()));
+  check("a partial name is filled in with the catalogue name when you leave the box, and matched", (await pbl("pb-name").nth(1).inputValue()) === "Emerald Diamond Box" && /Emerald Diamond Box/.test(await pbl("pb-match").nth(1).innerText()));
   await pbl("pb-amount").nth(1).fill("700");
   check("qty × rate ≠ amount is an error and blocks Apply", (await pbl("pb-error").count()) === 1 && await pbl("pb-apply").isDisabled());
   await pbl("pb-amount").nth(1).fill("576");
@@ -701,6 +699,11 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-apply").click(); await page.waitForTimeout(150); await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(400);
   const wh = await ls("ujp_wholesale_v1");
   check("20 pieces added (688 → 708) and the bill rate saved as the base price", (await physical("ring-boxes", 2)) === 708 && wh && wh["ring-boxes:2"] && wh["ring-boxes:2"].base === 3.75, JSON.stringify(wh));
+  // ---- delete the INV-2 bill: its 20 pieces come out of stock again, the bill can be entered again ----
+  check("the applied bills list has a delete & roll back button", (await pbl("pb-rollback").count()) >= 1);
+  const histBefore = await pbl("pb-history").locator("li").count();
+  await pbl("pb-rollback").first().click(); await page.waitForTimeout(200); await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(500);
+  check("rolled back: stock 708 → 688 and the bill is gone from the list", (await physical("ring-boxes", 2)) === 688 && (await pbl("pb-history").locator("li").count()) === histBefore - 1, String(await physical("ring-boxes", 2)));
   await pbl("pb-billno").fill("INV-3"); await pbl("pb-qtyunit").selectOption("gr");
   await pbl("pb-name").first().fill("Magenta Diamond Box"); await pbl("pb-qty").first().fill("1"); await pbl("pb-rate").first().fill("4"); await pbl("pb-amount").first().fill("576");
   check("a rate different from the saved base price shows a warning (not an error)", (await pbl("pb-warning").count()) === 1 && await pbl("pb-apply").isEnabled());
@@ -713,6 +716,13 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-paste-cancel").click(); await page.waitForTimeout(200);
   const whAfterCancel = await ls("ujp_wholesale_v1");
   check("Cancel removes the added rows and puts the old base price back", (await pbl("pb-row").count()) === 1 && (await pbl("pb-name").first().inputValue()) === "" && !(whAfterCancel && whAfterCancel[emeraldKey] && whAfterCancel[emeraldKey].base === 4), JSON.stringify(whAfterCancel));
+  // ---- item name suggestions ----
+  await pbl("pb-name").nth(0).fill(""); await pbl("pb-name").nth(0).fill("diamond"); await page.waitForTimeout(150);
+  check("typing part of a name shows a list of catalogue items that contain it", (await pbl("pb-suggest-item").count()) >= 2 && /Diamond/i.test(await pbl("pb-suggest-item").first().innerText()));
+  await pbl("pb-suggest-item").first().click(); await page.waitForTimeout(150);
+  check("tapping a suggestion fills the full name, matches the row and closes the list", /Diamond/.test(await pbl("pb-name").nth(0).inputValue()) && (await pbl("pb-suggest").count()) === 0 && /adds/.test(await pbl("pb-match").nth(0).innerText()));
+  await pbl("pb-name").nth(0).fill("Box Emerald Diamond"); await pbl("pb-name").nth(0).blur(); await page.waitForTimeout(100);
+  check("an item name typed in other word order is filled in with the catalogue name", (await pbl("pb-name").nth(0).inputValue()) === "Emerald Diamond Box");
   // ---- reading the bill picture (OCR is replaced by a stub that returns fixed text) ----
   console.log("\n21. Purchase bill: automatic reading, new items without a photo");
   const stubOcr = (text) => page.evaluate((text) => {
@@ -735,7 +745,7 @@ const check = (name, ok, extra = "") => {
   const pAfter = await patches();
   const addedNew = Object.values(pAfter).flatMap((f) => f.added || []).find((a) => a.caption === "Brand New Ring Box");
   check("the new item exists with no photo, a price and 288 pieces (2 GR × 144)", addedNew && addedNew.noPhoto === true && addedNew.img === "" && addedNew.price > 0 && addedNew.stock === 288, JSON.stringify(addedNew));
-  check("the matched item got 144 more pieces (708 → 852)", (await physical("ring-boxes", 2)) === 852);
+  check("the matched item got 144 more pieces (688 → 832, after INV-2 was rolled back)", (await physical("ring-boxes", 2)) === 832);
   const whNew = await ls("ujp_wholesale_v1");
   check("the new item's base and wholesale price are saved privately", whNew && Object.entries(whNew).some(([k, v]) => k.endsWith(":" + addedNew.id) && v.base === 3.5 && v.price > 0), JSON.stringify(whNew));
   check("the bill is in the applied list and says a new item was created", /OCR-77/.test(await pbl("pb-history").innerText()) && /1 new item/.test(await pbl("pb-message").innerText()));

@@ -26,7 +26,9 @@ const money = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maxim
 // product, checks the figures, and "Apply to stock" adds the pieces once.
 export default function AdminPurchaseBill() {
   const { t, lang } = useLanguage();
-  const { publicFolders, receivePurchaseBill, addNewItem, updatePrice } = usePhotoStore();
+  const { publicFolders, receivePurchaseBill, rollbackPurchaseBill, addNewItem, updatePrice } = usePhotoStore();
+  const [suggestFor, setSuggestFor] = useState(null); // id of the row whose item-name suggestions are showing
+  const [rollbackFor, setRollbackFor] = useState(null); // an applied bill the admin is about to delete
   const [madeItems, setMadeItems] = useState([]); // items created by the last bill, so photos can be added
   const { baseOf, setWholesaleMany } = useWholesale();
 
@@ -120,9 +122,25 @@ export default function AdminPurchaseBill() {
   }
   const removeRow = (id) => setRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : [newRow()]));
 
+  // catalogue items whose name contains every word typed (best matches first), for the name suggestions
+  function suggestionsFor(text) {
+    const tokens = normName(text).split(" ").filter(Boolean);
+    if (tokens.length === 0) return products.slice(0, 8);
+    const hits = products.filter((p) => { const n = normName(p.name); return tokens.every((tk) => n.includes(tk)); });
+    hits.sort((a, b) => (normName(a.name).startsWith(tokens[0]) ? 0 : 1) - (normName(b.name).startsWith(tokens[0]) ? 0 : 1) || a.name.length - b.name.length);
+    return hits.slice(0, 8);
+  }
+
+  // "Inox 1X4 red" → "N. Inox 1X4 Red" when exactly one catalogue item has the same words
+  function fullName(name) {
+    const m = matchProduct(name, products);
+    return m.status === "likely" ? m.product.name : name;
+  }
+
   // text = the pasted split-up bill: optional "Bill No:/Date:/Total:" lines + one item per line
   function addFromText(text) {
     const parsed = parsePastedBill(text);
+    parsed.rows = parsed.rows.map((r) => ({ ...r, name: fullName(r.name) })); // item names are filled in from the catalogue
     if (parsed.billNo) setBillNo(parsed.billNo);
     if (parsed.billDate) setBillDate(parsed.billDate);
     if (parsed.total) setPrintedTotal(parsed.total);
@@ -151,6 +169,21 @@ export default function AdminPurchaseBill() {
       setMessage({ kind: "ok", text: t("pb_basesUpdated", { n: updates.length }) });
     } else {
       setMessage(null);
+    }
+  }
+
+  async function doRollback() {
+    const bill = rollbackFor;
+    setRollbackFor(null);
+    if (!bill) return;
+    setBusy(true);
+    const r = await rollbackPurchaseBill(bill.id);
+    setBusy(false);
+    if (r.ok) {
+      setMessage({ kind: "ok", text: t("pb_rolledBack", { no: bill.billNo }) });
+      setHistory(await listPurchaseBills());
+    } else {
+      setMessage({ kind: "error", text: r.code === "cannot_rollback" ? t("pb_err_rollback", { name: r.name, n: r.short }) : t("pb_err_rollbackOther") });
     }
   }
 
@@ -398,14 +431,42 @@ export default function AdminPurchaseBill() {
               <li className="pb-row" key={row.id} data-testid="pb-row">
                 <div className="pb-row-top">
                   <span className="pb-row-no">{i + 1}</span>
-                  <input
-                    className="field-input pb-name"
-                    list="pb-products"
-                    placeholder={t("pb_particulars")}
-                    value={row.name}
-                    data-testid="pb-name"
-                    onChange={(e) => setRow(row.id, { name: e.target.value, key: "" })}
-                  />
+                  <div className="pb-name-wrap">
+                    <input
+                      className="field-input pb-name"
+                      autoComplete="off"
+                      placeholder={t("pb_particulars")}
+                      value={row.name}
+                      data-testid="pb-name"
+                      onFocus={() => setSuggestFor(row.id)}
+                      onChange={(e) => { setRow(row.id, { name: e.target.value, key: "" }); setSuggestFor(row.id); }}
+                      onBlur={() => {
+                        setSuggestFor((cur) => (cur === row.id ? null : cur));
+                        const full = fullName(row.name);
+                        if (full !== row.name) setRow(row.id, { name: full, key: "" });
+                      }}
+                    />
+                    {suggestFor === row.id && (() => {
+                      const list = suggestionsFor(row.name).filter((p) => normName(p.name) !== normName(row.name));
+                      return list.length > 0 ? (
+                        <ul className="pb-suggest" data-testid="pb-suggest">
+                          {list.map((p) => (
+                            <li key={p.key}>
+                              <button
+                                type="button"
+                                className="pb-suggest-item"
+                                data-testid="pb-suggest-item"
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => { setRow(row.id, { name: p.name, key: p.key }); setSuggestFor(null); }}
+                              >
+                                {p.name} <small>({p.folderName})</small>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null;
+                    })()}
+                  </div>
                   <button type="button" className="pb-remove" aria-label={t("pb_removeRow")} onClick={() => removeRow(row.id)}>✕</button>
                 </div>
                 <div className="pb-nums">
@@ -565,9 +626,22 @@ export default function AdminPurchaseBill() {
           {history.map((h) => (
             <li key={h.id}>
               <strong>{h.billDate}</strong> · {t("pb_billNo")} {h.billNo} · {h.rows.length} {t("pb_items")} · ₹{money(h.total)}
+              {" "}
+              <button type="button" className="link-btn pb-rollback" data-testid="pb-rollback" onClick={() => setRollbackFor(h)}>{t("pb_rollback")}</button>
             </li>
           ))}
         </ul>
+      )}
+
+      {rollbackFor && (
+        <ConfirmDialog
+          title={t("pb_rollbackTitle")}
+          message={t("pb_rollbackMsg", { no: rollbackFor.billNo, date: rollbackFor.billDate, pcs: rollbackFor.rows.reduce((n, r) => n + (r.pieces || 0), 0) })}
+          cancelLabel={t("cancel")}
+          okLabel={t("pb_rollback")}
+          onCancel={() => setRollbackFor(null)}
+          onConfirm={doRollback}
+        />
       )}
 
       {confirm && (

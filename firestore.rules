@@ -7,7 +7,8 @@ rules_version = '2';
 //   Customer (anonymous login) create ONE kind of document: a pending order of their own
 //   Sales rep                  create pending orders for themselves; read only their own orders
 //   Admin                      read every order; approve / reject / cancel / dispatch; edit inventory
-//   Nobody                     delete anything (history is never destroyed from the app)
+//   Nobody                     delete anything (history is never destroyed from the app) —
+//                              except an admin deleting a purchase bill to roll it back
 //
 // ROLES come from documents you create in the Firebase console, never from the browser:
 //   admins/{uid}      → that Firebase Auth user is an admin
@@ -217,10 +218,13 @@ service cloud.firestore {
 
     // ------------------------------------------------- supplier purchase bills
     // One record per applied bill (id = "<date>_<bill no>"), written in the SAME transaction that
-    // adds its pieces to stock. Create-only: a bill record can never be changed or removed, so
-    // the same bill cannot add stock twice. Admin only, in both directions.
+    // adds its pieces to stock. A bill record can never be changed. It can only be deleted by an
+    // admin, and the app does that in the SAME transaction that takes its pieces back out of stock
+    // (rolling the bill back), so a bill can never add its stock twice. Admin only, in both directions.
     match /purchaseBills/{billId} {
       allow read: if isAdmin();
+      // deleting a bill is how an applied bill is rolled back (its stock is taken out in the same transaction)
+      allow delete: if isAdmin();
       allow create: if isAdmin()
         && billId.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}_[a-z0-9-]{1,60}')
         && request.resource.data.keys().hasOnly(['billNo', 'billDate', 'total', 'rows', 'createdAt'])
@@ -232,7 +236,7 @@ service cloud.firestore {
         && request.resource.data.rows is list
         && request.resource.data.rows.size() >= 1 && request.resource.data.rows.size() <= 300
         && request.resource.data.createdAt is string && request.resource.data.createdAt.size() <= 40;
-      allow update, delete: if false;
+      allow update: if false;
     }
 
     // ------------------------------------------------- wholesale prices

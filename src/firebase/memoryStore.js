@@ -117,12 +117,18 @@ export function createMemoryStore({ persistKey = null, storage = null } = {}) {
           set(path, data, { merge = false } = {}) {
             writes.push({ path, data, merge });
           },
+          delete(path) {
+            writes.push({ path, del: true });
+          },
         };
         const result = await fn(tx);
         // ---- commit (synchronous, so it is atomic) ----
         const stale = [...reads].some(([p, v]) => (db[p]?.version ?? 0) !== v);
         if (stale) continue; // someone else changed a document we read → run again
-        for (const w of writes) applyWrite(w.path, w.data, w.merge);
+        for (const w of writes) {
+          if (w.del) delete db[w.path];
+          else applyWrite(w.path, w.data, w.merge);
+        }
         if (writes.length) notify();
         return result;
       }

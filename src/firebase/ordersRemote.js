@@ -268,6 +268,34 @@ export function receivePurchaseBill(store, bill, now = new Date()) {
   });
 }
 
+// Delete an applied purchase bill and take its pieces back out of stock, in one transaction.
+// Refused (nothing changes) if some of those pieces are no longer there — sold/dispatched since,
+// or promised to approved orders — so stock can never go below what is reserved.
+export function rollbackPurchaseBill(store, billId, now = new Date()) {
+  if (!billId) return Promise.resolve({ ok: false, code: "not_found" });
+  return store.runTransaction(async (tx) => {
+    const bill = await tx.get(purchaseBillPath(billId));
+    if (!bill) return { ok: false, code: "not_found" };
+    const rows = (bill.rows || []).filter((r) => r && r.key && Number.isInteger(r.pieces) && r.pieces > 0);
+    const inv = await loadInventory(tx, rows.map((r) => r.key));
+    const take = new Map();
+    for (const r of rows) take.set(r.key, (take.get(r.key) || 0) + r.pieces);
+    for (const [key, pieces] of take) {
+      const cur = inv.get(key);
+      if (cur.physical - pieces < cur.reserved) {
+        const name = (rows.find((r) => r.key === key) || {}).name || key;
+        return { ok: false, code: "cannot_rollback", name, short: cur.reserved - (cur.physical - pieces) };
+      }
+    }
+    for (const [key, pieces] of take) {
+      const cur = inv.get(key);
+      writeInventory(tx, key, cur, { physical: cur.physical - pieces }, now);
+    }
+    tx.delete(purchaseBillPath(billId));
+    return { ok: true };
+  });
+}
+
 // price: a number ≥ 0, or null to clear it.
 export function setPrice(store, key, price, now = new Date()) {
   if (price !== null && !(Number.isFinite(price) && price >= 0)) {
