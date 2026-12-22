@@ -684,9 +684,9 @@ header.site{
 }
 
 .admin-photo-grid{
-  display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:18px;
+  display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:18px;
 }
-@media (max-width:640px){ .admin-photo-grid{ gap:8px; } }
+@media (max-width:640px){ .admin-photo-grid{ gap:10px; } }
 
 .admin-photo-card{
   border:1px solid var(--line); border-radius:14px; overflow:hidden;
