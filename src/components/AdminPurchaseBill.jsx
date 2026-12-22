@@ -10,6 +10,7 @@ import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
   parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
+import { readFittingTable, saveFittingTable, fittingFor, baseWithFitting, deriveFromBill, mergeTables } from "../fittingCharges";
 import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -38,6 +39,8 @@ export default function AdminPurchaseBill() {
   const [ocrText, setOcrText] = useState("");
   const ocrSeq = useRef(0);
   const [saveBase, setSaveBase] = useState(false);
+  const [fitting, setFitting] = useState(readFittingTable);
+  const changeFitting = (next) => { setFitting(next); saveFittingTable(next); };
   const nextId = useRef(1);
   const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
@@ -144,8 +147,11 @@ export default function AdminPurchaseBill() {
 
   // New items made from the bill: name + price from the bill rate, using the Prices-tab formula
   const formula = readFormula();
+  // fitting charges: the bill's own "… Fitting" lines first, then the saved table
+  const billFitting = deriveFromBill(rows.map((r) => ({ name: r.name, perGr: ratePerPiece(r.rate) === null ? 0 : ratePerPiece(r.rate) * 144 })));
+  const effFitting = mergeTables(billFitting, fitting);
   const newItemPrices = (row) => {
-    const base = ratePerPiece(row.rate);
+    const base = baseWithFitting(ratePerPiece(row.rate), row.name, effFitting); // bill rate + fitting per piece
     if (base === null) return null;
     const c = computePrices({ cost: base, ...formula });
     return c.ok ? { base, retail: c.retailRounded, wholesale: c.wholesaleRounded } : { base };
@@ -161,7 +167,10 @@ export default function AdminPurchaseBill() {
     const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolder;
     const check = checkRow(r, {
       qtyUnit,
-      currentBase: product ? baseOf(product.folderId, product.photoId) : null,
+      // the saved base includes the fitting, the bill rate does not: compare like with like
+      currentBase: product && baseOf(product.folderId, product.photoId) !== null
+        ? baseOf(product.folderId, product.photoId) - (fittingFor(product.name, effFitting)?.perPiece || 0)
+        : null,
     });
     return { row: r, match: m, product, isNew, newFolder, ...check };
   });
@@ -223,9 +232,10 @@ export default function AdminPurchaseBill() {
       });
       return;
     }
+    if (billFitting.length) changeFitting(mergeTables(billFitting, fitting)); // remember the charges for the next bill
     if (saveBase) {
       await setWholesaleMany(
-        filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: ratePerPiece(a.row.rate) }))
+        filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: baseWithFitting(ratePerPiece(a.row.rate), a.product.name, effFitting) }))
       );
     }
     setMadeItems([...created.values()].map((k) => { const i = k.indexOf(":"); return { folderId: k.slice(0, i), photoId: k.slice(i + 1) }; }));
@@ -381,6 +391,16 @@ export default function AdminPurchaseBill() {
                     {t(rateInfo(row.rate).basis === "gr" ? "pb_basisGr" : "pb_basisPc", { pc: Math.round(rateInfo(row.rate).perPiece * 10000) / 10000 })}
                   </p>
                 )}
+                {fittingFor(product ? product.name : row.name, effFitting) && ratePerPiece(row.rate) !== null && (
+                  <p className="pb-hint pb-fit" data-testid="pb-fit">
+                    {t("pb_fitHint", {
+                      word: fittingFor(product ? product.name : row.name, effFitting).match,
+                      gr: fittingFor(product ? product.name : row.name, effFitting).perGr,
+                      pc: fittingFor(product ? product.name : row.name, effFitting).perPiece.toFixed(2),
+                      base: baseWithFitting(ratePerPiece(row.rate), product ? product.name : row.name, effFitting).toFixed(2),
+                    })}
+                  </p>
+                )}
                 <div className="pb-match" data-testid="pb-match">
                   {product ? (
                     <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}</span>
@@ -447,6 +467,19 @@ export default function AdminPurchaseBill() {
             </label>
             <p className="pb-sum" data-testid="pb-sum">{t("pb_sum", { sum: money(sum), pcs: totalPieces })}</p>
           </div>
+          <details className="pb-fitting" data-testid="pb-fitting">
+            <summary>{t("pb_fitTitle")}</summary>
+            <p className="pb-hint">{t("pb_fitHelp")}</p>
+            {fitting.map((r, i) => (
+              <div className="pb-fit-row" key={i}>
+                <input className="field-input" value={r.match} placeholder="1x4" data-testid="pb-fit-word" onChange={(e) => changeFitting(fitting.map((x, k) => (k === i ? { ...x, match: e.target.value } : x)))} />
+                <input className="field-input" inputMode="decimal" value={r.perGr} placeholder="250" data-testid="pb-fit-amt" onChange={(e) => changeFitting(fitting.map((x, k) => (k === i ? { ...x, perGr: e.target.value } : x)))} />
+                <span>₹ / GR</span>
+                <button type="button" className="link-btn" onClick={() => changeFitting(fitting.filter((_, k) => k !== i))}>{t("ph_discard")}</button>
+              </div>
+            ))}
+            <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-fit-add" onClick={() => changeFitting([...fitting, { match: "", perGr: "" }])}>{t("pb_fitAdd")}</button>
+          </details>
           <label className="pb-check">
             <input type="checkbox" checked={saveBase} data-testid="pb-savebase" onChange={(e) => setSaveBase(e.target.checked)} />
             <span>{t("pb_saveBase")}</span>

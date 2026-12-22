@@ -1554,3 +1554,9 @@ header.site.banner::after{ display:none; }
 .ph-created li{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
 .ph-created img{ width:48px; height:48px; object-fit:cover; border-radius:8px; border:1px solid #eee; }
 .ph-row{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; width:100%; } .ph-row .field-input{ flex:1; min-width:180px; }
+
+/* fitting charges on the purchase bill screen */
+.pb-fitting{ margin:10px 0; padding:8px 10px; border:1px solid #eee; border-radius:10px; }
+.pb-fitting summary{ cursor:pointer; font-weight:600; }
+.pb-fit-row{ display:flex; gap:8px; align-items:center; margin:6px 0; flex-wrap:wrap; }
+.pb-fit-row .field-input{ width:110px; }
