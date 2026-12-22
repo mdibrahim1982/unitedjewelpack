@@ -8,4 +8,5 @@
 //
 // key = "<folderId>:<photoId>"  →  value = path of the picture
 export const PHOTO_FILES = {
+  "set-boxes:new-1797906105151-lg2n5": "/assets/folders/set-boxes/n-inox-1x4-red-lg2n5.jpg",
 };
