@@ -533,21 +533,13 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(150);
   check("Clear unticks the products AND empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
   await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick it again for the steps below
-  // ---- fitting charge in the Prices tab ----
-  const cap = (await firstItem.locator("td").nth(2).innerText()).split("·")[0].trim();
-  await page.evaluate((c) => localStorage.setItem("ujp_fitting_charges_v1", JSON.stringify([{ match: c, perGr: 144 }])), cap);
-  await page.locator('[data-testid="pr-addfit"]').check(); await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);
-  check("with the fitting tick box on, the hint shows +₹1.00 and base ₹6.00 for the ticked product and the price boxes are locked", /\+₹1\.00 → ₹6\.00/.test(await page.locator('[data-testid="pr-fit-hint"]').innerText()) && await page.locator('[data-testid="pr-retail"]').isDisabled());
+  // ---- typing a base calculates retail and wholesale for each ticked item with ITS printing & fitting counts (no tick box) ----
+  check("there is no fitting tick box any more", (await page.locator('[data-testid="pr-addfit"]').count()) === 0);
+  await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);
+  check("typing base 5 fills retail 12.15 and wholesale 9.5 (ring: 2 printings + 2 fittings)", (await page.inputValue('[data-testid="pr-retail"]')) === "12.15" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.5", (await page.inputValue('[data-testid="pr-retail"]')) + "/" + (await page.inputValue('[data-testid="pr-wholesale"]')));
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   const whF = await ls("ujp_wholesale_v1"); const paF = await patches();
-  check("applied: base 6 (rate 5 + fitting 1), wholesale 10.85 and retail 13.85 from the formula", whF[nKey].base === 6 && whF[nKey].price === 10.85 && paF["ring-boxes"].prices[nId] === 13.85, JSON.stringify([whF[nKey], paF["ring-boxes"].prices[nId]]));
-  // applying the item's own saved base (6, velvet already in it) with the fitting tick on must NOT add the velvet twice
-  await page.fill('[data-testid="pr-base"]', "6"); await page.waitForTimeout(150);
-  check("the hint shows no second velvet for the saved base", /→ ₹6\.00/.test(await page.locator('[data-testid="pr-fit-hint"]').innerText()), await page.locator('[data-testid="pr-fit-hint"]').innerText());
-  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
-  const whF2 = await ls("ujp_wholesale_v1");
-  check("applied again: base stays 6 (velvet added only once)", whF2[nKey].base === 6, JSON.stringify(whF2[nKey]));
-  await page.locator('[data-testid="pr-addfit"]').uncheck(); await page.evaluate(() => localStorage.removeItem("ujp_fitting_charges_v1"));
+  check("applied: base 5 as typed, wholesale 9.5 and retail 12.15 from the formula", whF[nKey].base === 5 && whF[nKey].price === 9.5 && paF["ring-boxes"].prices[nId] === 12.15, JSON.stringify([whF[nKey], paF["ring-boxes"].prices[nId]]));
   await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300); // put the 4.75 base back for the next steps
   // retail only: wholesale and base stay
   await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', "12"); await page.fill('[data-testid="pr-wholesale"]', "");

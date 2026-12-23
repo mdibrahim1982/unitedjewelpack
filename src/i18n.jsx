@@ -300,7 +300,7 @@ const STRINGS = {
     pr_addFit: "The base I typed is the bill rate — add each item's velvet & paper charge (by name), and work out its own retail and wholesale (with its printing and fitting)",
     pr_fitPickFirst: "Tick the products first.",
     pr_noFit: "no velvet & paper",
-    pr_errFitBase: "Type the bill rate in the Base price box first.",
+    pr_errFitBase: "Type the base price first.",
     pr_appliedFit: "{n} item(s) updated: base = rate + velvet & paper, retail and wholesale from the formula.",
     pr_allFolders: "All",
     pb_cancel: "Cancel",

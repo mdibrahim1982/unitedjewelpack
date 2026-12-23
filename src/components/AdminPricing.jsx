@@ -1,4 +1,3 @@
-import { readFittingTable, fittingFor, baseWithFitting } from "../fittingCharges";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
@@ -44,7 +43,9 @@ export default function AdminPricing() {
   const [formula, setFormula] = useState(readFormula);
   const roundIt = true; // prices always go UP to the next 5 paise
   const [typed, setTyped] = useState({}); // item key → { p, f } counts typed for items not in the printing/fitting list
-  const [addFit, setAddFit] = useState(false); // typed base is the bill rate: add each item's own fitting
+  // true once retail / wholesale were typed or filled from a saved product: they are then applied as they are.
+  // Otherwise (a base was typed) each ticked item gets its OWN retail and wholesale from the formula.
+  const [manualPrices, setManualPrices] = useState(false);
   const skipCalc = useRef(null); // base text just filled in from a product: leave its saved prices alone
 
   // "" = All folders: every product of every folder, otherwise just the chosen folder
@@ -84,7 +85,7 @@ export default function AdminPricing() {
     const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
     setRetail(fmt(result.retailRounded, result.retail));
     setWholesale(fmt(result.wholesaleRounded, result.wholesale));
-  }, [base, formula, roundIt, addFit]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [base, formula, roundIt]); // eslint-disable-line react-hooks/exhaustive-deps
 
 
   function changeFolder(id) {
@@ -107,7 +108,7 @@ export default function AdminPricing() {
     setBase(bs);
     setRetail(rt === null ? "" : String(rt));
     setWholesale(w === null ? "" : String(w));
-    setAddFit(false);
+    setManualPrices(true); // saved prices are applied as they are
     setMessage(null);
   }
   // Clear: un-tick every product AND empty the boxes at the bottom
@@ -117,7 +118,7 @@ export default function AdminPricing() {
     setBase("");
     setRetail("");
     setWholesale("");
-    setAddFit(false);
+    setManualPrices(false);
     setTyped({});
     setMessage(null);
   };
@@ -140,15 +141,8 @@ export default function AdminPricing() {
   const wholesaleNum = wholesaleText === "" ? null : parsePrice(wholesaleText);
   const baseText = base.trim();
   const baseNum = baseText === "" ? null : parsePrice(baseText);
+  const addFit = baseText !== "" && !manualPrices; // base typed: per-item calculation
   const wholesaleAboveRetail = retailNum !== null && wholesaleNum !== null && wholesaleNum > retailNum;
-
-  // The typed number is a bill rate: velvet & paper is added to it ONCE. If it is the item's own saved base
-  // (filled in by ticking the item), the velvet is already in it, so it is not added again.
-  function costFor(r, table) {
-    const saved = baseOf(r.folderId, r.photo.id);
-    if (saved !== null && baseNum !== null && Math.abs(saved - baseNum) < 0.005) return baseNum;
-    return baseWithFitting(baseNum, r.photo.caption, table);
-  }
 
   async function apply(e) {
     e.preventDefault();
@@ -162,16 +156,15 @@ export default function AdminPricing() {
     setBusy(true);
     try {
       if (addFit) {
-        // each item: base = typed rate + its own fitting, retail and wholesale from the formula
-        const table = readFittingTable();
+        // each item: base as typed, retail and wholesale from the formula with the item's own printing / fitting counts
         const missing = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) && !typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
         if (missing.length) return setMessage({ type: "error", text: t("pr_errCounts") + " " + missing.slice(0, 5).map((r) => r.photo.caption).join(", ") });
         const plan = picked.map((r) => {
           const tc = typed[keyOf(r)];
           const counts = chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(tc?.p, tc?.f);
-          const cost = costFor(r, table); // rate + velvet & paper (added once)
+          const cost = baseNum; // the typed base, as it is
           const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, counts), cost });
-          return { r, b: cost, c }; // the saved base is rate + velvet & paper; printing and fitting only go into retail / wholesale
+          return { r, b: cost, c }; // base saved as typed; printing and fitting only go into retail / wholesale
         });
         if (plan.some((x) => !x.c.ok)) return setMessage({ type: "error", text: t("pr_errPrice") });
         const pick = (c, k) => (roundIt ? c[k + "Rounded"] : Math.round(c[k] * 100) / 100);
@@ -307,32 +300,17 @@ export default function AdminPricing() {
           <div className="pr-dock-inputs">
             <label className="pr-field">
               <span>{t("pr_base")}</span>
-              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="3.75" data-testid="pr-base" />
+              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => { setBase(e.target.value); setManualPrices(false); }} placeholder="3.75" data-testid="pr-base" />
             </label>
             <label className="pr-field">
               <span>{t("pr_retail")}</span>
-              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => setRetail(e.target.value)} placeholder="0" data-testid="pr-retail" disabled={addFit} />
+              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => { setRetail(e.target.value); setManualPrices(true); }} placeholder="0" data-testid="pr-retail" />
             </label>
             <label className="pr-field">
               <span>{t("pr_wholesale")}</span>
-              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => setWholesale(e.target.value)} placeholder="0" data-testid="pr-wholesale" disabled={addFit} />
+              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} placeholder="0" data-testid="pr-wholesale" />
             </label>
           </div>
-          <label className="pr-check pr-fit" data-testid="pr-fit">
-            <input type="checkbox" checked={addFit} data-testid="pr-addfit" onChange={(e) => setAddFit(e.target.checked)} />
-            <span>{t("pr_addFit")}</span>
-          </label>
-          {addFit && (
-            <p className="pr-hint" data-testid="pr-fit-hint">
-              {picked.length === 0
-                ? t("pr_fitPickFirst")
-                : picked.slice(0, 6).map((r) => {
-                    const f = fittingFor(r.photo.caption, readFittingTable());
-                    const b = baseNum === null ? null : costFor(r, readFittingTable());
-                    return `${r.photo.caption}: ${f ? "+₹" + f.perPiece.toFixed(2) : t("pr_noFit")}${b === null ? "" : " → ₹" + b.toFixed(2)}`;
-                  }).join(" · ") + (picked.length > 6 ? ` · +${picked.length - 6}` : "")}
-            </p>
-          )}
           {addFit && picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 12).map((r) => (
             <div className="pr-hint" key={keyOf(r)} data-testid="pr-counts-row">
               <span>{r.photo.caption}: </span>
