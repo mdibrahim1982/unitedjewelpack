@@ -531,6 +531,12 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   const whF = await ls("ujp_wholesale_v1"); const paF = await patches();
   check("applied: base 6 (rate 5 + fitting 1), wholesale 10.85 and retail 13.85 from the formula", whF[nKey].base === 6 && whF[nKey].price === 10.85 && paF["ring-boxes"].prices[nId] === 13.85, JSON.stringify([whF[nKey], paF["ring-boxes"].prices[nId]]));
+  // applying the item's own saved base (6, velvet already in it) with the fitting tick on must NOT add the velvet twice
+  await page.fill('[data-testid="pr-base"]', "6"); await page.waitForTimeout(150);
+  check("the hint shows no second velvet for the saved base", /→ ₹6\.00/.test(await page.locator('[data-testid="pr-fit-hint"]').innerText()), await page.locator('[data-testid="pr-fit-hint"]').innerText());
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  const whF2 = await ls("ujp_wholesale_v1");
+  check("applied again: base stays 6 (velvet added only once)", whF2[nKey].base === 6, JSON.stringify(whF2[nKey]));
   await page.locator('[data-testid="pr-addfit"]').uncheck(); await page.evaluate(() => localStorage.removeItem("ujp_fitting_charges_v1"));
   await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300); // put the 4.75 base back for the next steps
   // retail only: wholesale and base stay

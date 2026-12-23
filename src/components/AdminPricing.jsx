@@ -132,6 +132,14 @@ export default function AdminPricing() {
   const baseNum = baseText === "" ? null : parsePrice(baseText);
   const wholesaleAboveRetail = retailNum !== null && wholesaleNum !== null && wholesaleNum > retailNum;
 
+  // The typed number is a bill rate: velvet & paper is added to it ONCE. If it is the item's own saved base
+  // (filled in by ticking the item), the velvet is already in it, so it is not added again.
+  function costFor(r, table) {
+    const saved = baseOf(r.folderId, r.photo.id);
+    if (saved !== null && baseNum !== null && Math.abs(saved - baseNum) < 0.005) return baseNum;
+    return baseWithFitting(baseNum, r.photo.caption, table);
+  }
+
   async function apply(e) {
     e.preventDefault();
     if (busy) return;
@@ -151,7 +159,7 @@ export default function AdminPricing() {
         const plan = picked.map((r) => {
           const tc = typed[keyOf(r)];
           const counts = chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(tc?.p, tc?.f);
-          const cost = baseWithFitting(baseNum, r.photo.caption, table); // rate + velvet & paper
+          const cost = costFor(r, table); // rate + velvet & paper (added once)
           const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, counts), cost });
           return { r, b: cost, c }; // the saved base is rate + velvet & paper; printing and fitting only go into retail / wholesale
         });
@@ -313,7 +321,7 @@ export default function AdminPricing() {
                 ? t("pr_fitPickFirst")
                 : picked.slice(0, 6).map((r) => {
                     const f = fittingFor(r.photo.caption, readFittingTable());
-                    const b = baseNum === null ? null : baseWithFitting(baseNum, r.photo.caption, readFittingTable());
+                    const b = baseNum === null ? null : costFor(r, readFittingTable());
                     return `${r.photo.caption}: ${f ? "+₹" + f.perPiece.toFixed(2) : t("pr_noFit")}${b === null ? "" : " → ₹" + b.toFixed(2)}`;
                   }).join(" · ") + (picked.length > 6 ? ` · +${picked.length - 6}` : "")}
             </p>
