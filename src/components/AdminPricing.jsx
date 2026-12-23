@@ -42,7 +42,7 @@ export default function AdminPricing() {
   // base price → both prices, by the formula
   const [base, setBase] = useState("");
   const [formula, setFormula] = useState(readFormula);
-  const [roundIt, setRoundIt] = useState(true);
+  const roundIt = true; // prices always go UP to the next 5 paise
   const [typed, setTyped] = useState({}); // item key → { p, f } counts typed for items not in the printing/fitting list
   const [addFit, setAddFit] = useState(false); // typed base is the bill rate: add each item's own fitting
   const skipCalc = useRef(null); // base text just filled in from a product: leave its saved prices alone
@@ -231,10 +231,6 @@ export default function AdminPricing() {
             {formulaInput("retailMarginPct", t("pr_retailMargin"))}
             {formulaInput("wholesaleMarginPct", t("pr_wholesaleMargin"))}
           </div>
-          <label className="pr-check">
-            <input type="checkbox" checked={roundIt} onChange={(e) => setRoundIt(e.target.checked)} />
-            <span>{t("pr_round")}</span>
-          </label>
           {result.ok && (
             <p className="pr-hint" data-testid="pr-calc-exact">
               {t("pr_exact", { retail: result.retail, wholesale: result.wholesale })}
