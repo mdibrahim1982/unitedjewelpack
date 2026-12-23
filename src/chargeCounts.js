@@ -21,10 +21,17 @@ export const FOLDER_COUNTS = {
   "mini-round-boxes": [1, 1],
   "coin-boxes": [1, 1],
   "no-5-boxes": [1, 1],
-  // only printing (5), no fitting
-  "zip-calcutta": [5, 0],
-  "choker-boxes": [5, 0],
-  "surukku-pouches": [5, 0],
+  // 1 printing at ₹5 and 1 fitting at ₹0 (rates in RATE_OVERRIDES)
+  "zip-calcutta": [1, 1],
+  "choker-boxes": [1, 1],
+  "surukku-pouches": [1, 1],
+};
+
+// folders whose printing / fitting ₹ each differ from the formula box's rates
+export const RATE_OVERRIDES = {
+  "zip-calcutta": { printRate: 5, fittingRate: 0 },
+  "choker-boxes": { printRate: 5, fittingRate: 0 },
+  "surukku-pouches": { printRate: 5, fittingRate: 0 },
 };
 
 // folderSlug may be a backup folder ("backup-ring-boxes"). → { print, fit } or null
@@ -33,7 +40,7 @@ export function chargeCountsFor(name, folderSlug) {
   for (const [re, print, fit] of NAME_COUNTS) if (re.test(n)) return { print, fit };
   const slug = String(folderSlug || "").replace(/^backup-/, "");
   const f = FOLDER_COUNTS[slug];
-  return f ? { print: f[0], fit: f[1] } : null;
+  return f ? { print: f[0], fit: f[1], ...(RATE_OVERRIDES[slug] || {}) } : null;
 }
 
 // Counts typed by the admin for an item that matches nothing: both must be filled (0 or more).
@@ -46,7 +53,7 @@ export function typedCounts(printText, fitText) {
 // matches nothing uses the counts typed for it (`typed`), and with none there is NO price (null).
 export function formulaWithCounts(formula, name, folderSlug, typed) {
   const c = chargeCountsFor(name, folderSlug) || typed || null;
-  return c ? { ...formula, printQty: c.print, fittingQty: c.fit } : null;
+  return c ? { ...formula, printQty: c.print, fittingQty: c.fit, ...(c.printRate !== undefined ? { printRate: c.printRate, fittingRate: c.fittingRate } : {}) } : null;
 }
 
 // Printing + fitting charge for ONE piece = (printing count × ₹ + fitting count × ₹) ÷ pieces per set.
@@ -54,6 +61,8 @@ export function printFitPerPiece(formula, counts) {
   if (!counts) return 0;
   const n = (v, d) => (Number.isFinite(Number(v)) && String(v).trim() !== "" ? Number(v) : d);
   const per = n(formula.pcsPerSet, 144) || 144;
-  const x = (counts.print * n(formula.printRate, 80) + counts.fit * n(formula.fittingRate, 80)) / per;
+  const pr = counts.printRate !== undefined ? counts.printRate : n(formula.printRate, 80);
+  const fr = counts.fittingRate !== undefined ? counts.fittingRate : n(formula.fittingRate, 80);
+  const x = (counts.print * pr + counts.fit * fr) / per;
   return Math.round(x * 10000) / 10000;
 }

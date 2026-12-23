@@ -68,14 +68,14 @@ export default function AdminPricing() {
   const sharedCounts = (() => {
     const all = picked.map((r) => chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
     if (all.length === 0 || all.some((c) => !c)) return null;
-    return all.every((c) => c.print === all[0].print && c.fit === all[0].fit) ? all[0] : null;
+    return all.every((c) => c.print === all[0].print && c.fit === all[0].fit && c.printRate === all[0].printRate && c.fittingRate === all[0].fittingRate) ? all[0] : null;
   })();
   // Retail and wholesale come from the base (rate + velvet) by the formula, with the printing and fitting
   // counts of the ticked items when they all share the same ones.
   const result = useMemo(() => {
-    const f = sharedCounts ? { ...formula, printQty: sharedCounts.print, fittingQty: sharedCounts.fit } : formula;
+    const f = sharedCounts ? formulaWithCounts(formula, "", "", sharedCounts) : formula;
     return computePrices({ ...f, cost: base });
-  }, [formula, base, sharedCounts && sharedCounts.print, sharedCounts && sharedCounts.fit]);
+  }, [formula, base, sharedCounts && sharedCounts.print, sharedCounts && sharedCounts.fit, sharedCounts && sharedCounts.printRate]);
 
   // whenever the base price (or the formula) changes, the two price boxes are filled in
   useEffect(() => {

@@ -11,7 +11,7 @@ test("the name decides first: 1x2 → 2+2, 1x4 → 4+4, No.1 → 1+1", () => {
 test("otherwise the folder decides", () => {
   for (const f of ["ring-boxes", "kammal-boxes", "bangle-boxes", "jimiki-boxes", "chain-boxes"]) assert.deepEqual(c("Anything", f), { print: 2, fit: 2 });
   for (const f of ["mini-round-boxes", "coin-boxes", "no-5-boxes"]) assert.deepEqual(c("Anything", f), { print: 1, fit: 1 });
-  for (const f of ["zip-calcutta", "choker-boxes", "surukku-pouches"]) assert.deepEqual(c("Anything", f), { print: 5, fit: 0 });
+  for (const f of ["zip-calcutta", "choker-boxes", "surukku-pouches"]) assert.deepEqual(c("Anything", f), { print: 1, fit: 1, printRate: 5, fittingRate: 0 });
 });
 test("a backup folder counts like its folder, and an unknown kind gives null", () => {
   assert.deepEqual(c("Tulsi Ring Red", "backup-ring-boxes"), { print: 2, fit: 2 });
@@ -27,4 +27,12 @@ test("an unmatched item has NO price until both counts are typed", () => {
   assert.equal(typedCounts("-1", "1"), null);
   assert.deepEqual(formulaWithCounts(f, "Plain", "set-boxes", typedCounts("3", "0")), { printQty: 3, fittingQty: 0 });
   assert.deepEqual(formulaWithCounts(f, "N. Inox 1X4 Red", "set-boxes"), { printQty: 4, fittingQty: 4 });
+});
+
+import { printFitPerPiece } from "../src/chargeCounts.js";
+test("zip / surukku: 1 printing at ₹5 + 1 fitting at ₹0 = ₹5 per set; the rates come with the counts", () => {
+  const f = { printQty: 4, fittingQty: 0, printRate: 80, fittingRate: 80, pcsPerSet: 144 };
+  assert.deepEqual(formulaWithCounts(f, "Anything", "zip-calcutta"), { ...f, printQty: 1, fittingQty: 1, printRate: 5, fittingRate: 0 });
+  assert.equal(printFitPerPiece(f, chargeCountsFor("Anything", "zip-calcutta")), 0.0347); // 5 ÷ 144
+  assert.equal(printFitPerPiece(f, chargeCountsFor("N. Inox 1X4 Red", "set-boxes")), 4.4444); // 640 ÷ 144
 });
