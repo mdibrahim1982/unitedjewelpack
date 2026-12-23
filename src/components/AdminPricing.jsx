@@ -110,7 +110,17 @@ export default function AdminPricing() {
     setAddFit(false);
     setMessage(null);
   }
-  const clearSelection = () => setSelected({});
+  // Clear: un-tick every product AND empty the boxes at the bottom
+  const clearSelection = () => {
+    setSelected({});
+    skipCalc.current = null;
+    setBase("");
+    setRetail("");
+    setWholesale("");
+    setAddFit(false);
+    setTyped({});
+    setMessage(null);
+  };
 
   function setFormulaField(name, value) {
     setFormula((f) => {

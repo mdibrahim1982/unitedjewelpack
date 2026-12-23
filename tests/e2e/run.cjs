@@ -523,6 +523,16 @@ const check = (name, ok, extra = "") => {
   const firstItem = page.locator('[data-testid="pr-item"]').first();
   await firstItem.locator("input[type=checkbox]").uncheck(); await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
   check("ticking a product with prices fills base 4.75, retail 11.7 and wholesale 9.15 (not recalculated over them)", (await page.inputValue('[data-testid="pr-base"]')) === "4.75" && (await page.inputValue('[data-testid="pr-retail"]')) === "11.7" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.15");
+  // Clear un-ticks the products and empties the boxes at the bottom
+  await page.locator(".pr-tools button", { hasText: /clear/i }).click(); await page.waitForTimeout(200);
+  check("Clear empties base, retail and wholesale and un-ticks the product", (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "" && !(await firstItem.locator("input[type=checkbox]").isChecked()));
+  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
+  await page.getByRole("button", { name: /clear/i }).first().click(); await page.waitForTimeout(150);
+  check("Clear un-ticks the products and empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
+  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick again for the next steps
+  await page.locator(".pr-tools button", { hasText: /^Clear$/ }).click(); await page.waitForTimeout(150);
+  check("Clear unticks the products AND empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
+  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick it again for the steps below
   // ---- fitting charge in the Prices tab ----
   const cap = (await firstItem.locator("td").nth(2).innerText()).split("·")[0].trim();
   await page.evaluate((c) => localStorage.setItem("ujp_fitting_charges_v1", JSON.stringify([{ match: c, perGr: 144 }])), cap);
