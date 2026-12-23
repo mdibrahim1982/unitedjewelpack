@@ -258,9 +258,6 @@ export default function AdminPricing() {
 
         <div className="pr-row pr-tools">
           <input className="field-input pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn btn-ghost btn-sm" onClick={clearSelection}>
-            {t("pr_clearSel")}
-          </button>
         </div>
 
         <div className="pr-table-wrap">
@@ -351,6 +348,9 @@ export default function AdminPricing() {
           )}
           <div className="pr-actions">
             <span className="pr-count">{t("pr_selected", { n: picked.length })}</span>
+            <button type="button" className="btn btn-ghost" onClick={clearSelection} data-testid="pr-clear">
+              {t("pr_clearSel")}
+            </button>
             <button type="submit" className="btn btn-solid" disabled={busy} data-testid="pr-apply">
               {t("pr_apply", { n: picked.length })}
             </button>
