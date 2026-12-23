@@ -46,17 +46,6 @@ export default function AdminPricing() {
   const [typed, setTyped] = useState({}); // item key → { p, f } counts typed for items not in the printing/fitting list
   const [addFit, setAddFit] = useState(false); // typed base is the bill rate: add each item's own fitting
   const skipCalc = useRef(null); // base text just filled in from a product: leave its saved prices alone
-  const result = useMemo(() => computePrices({ ...formula, cost: base }), [formula, base]);
-
-  // whenever the base price (or the formula) changes, the two price boxes are filled in
-  useEffect(() => {
-    if (skipCalc.current !== null && skipCalc.current === base) { skipCalc.current = null; return; }
-    skipCalc.current = null;
-    if (!result.ok) return;
-    const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
-    setRetail(fmt(result.retailRounded, result.retail));
-    setWholesale(fmt(result.wholesaleRounded, result.wholesale));
-  }, [result, roundIt]);
 
   // "" = All folders: every product of every folder, otherwise just the chosen folder
   const rows = useMemo(() => {
@@ -74,6 +63,29 @@ export default function AdminPricing() {
 
   const keyOf = (r) => `${r.folderId}:${r.photo.id}`;
   const picked = rows.filter((r) => selected[keyOf(r)]);
+  // the counts of the ticked items, when they all share the same ones (list or typed)
+  const sharedCounts = (() => {
+    const all = picked.map((r) => chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
+    if (all.length === 0 || all.some((c) => !c)) return null;
+    return all.every((c) => c.print === all[0].print && c.fit === all[0].fit) ? all[0] : null;
+  })();
+  // Retail and wholesale come from the base (rate + velvet) by the formula, with the printing and fitting
+  // counts of the ticked items when they all share the same ones.
+  const result = useMemo(() => {
+    const f = sharedCounts ? { ...formula, printQty: sharedCounts.print, fittingQty: sharedCounts.fit } : formula;
+    return computePrices({ ...f, cost: base });
+  }, [formula, base, sharedCounts && sharedCounts.print, sharedCounts && sharedCounts.fit]);
+
+  // whenever the base price (or the formula) changes, the two price boxes are filled in
+  useEffect(() => {
+    if (skipCalc.current !== null && skipCalc.current === base) { skipCalc.current = null; return; }
+    skipCalc.current = null;
+    if (!result.ok) return;
+    const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
+    setRetail(fmt(result.retailRounded, result.retail));
+    setWholesale(fmt(result.wholesaleRounded, result.wholesale));
+  }, [base, formula, roundIt, addFit]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function changeFolder(id) {
     setFolderId(id);
@@ -97,13 +109,6 @@ export default function AdminPricing() {
     setWholesale(w === null ? "" : String(w));
     setAddFit(false);
     setMessage(null);
-  }
-  function selectAllShown() {
-    setSelected((prev) => {
-      const next = { ...prev };
-      rows.forEach((r) => (next[keyOf(r)] = true));
-      return next;
-    });
   }
   const clearSelection = () => setSelected({});
 
@@ -144,10 +149,11 @@ export default function AdminPricing() {
         const missing = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) && !typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
         if (missing.length) return setMessage({ type: "error", text: t("pr_errCounts") + " " + missing.slice(0, 5).map((r) => r.photo.caption).join(", ") });
         const plan = picked.map((r) => {
-          const b = baseWithFitting(baseNum, r.photo.caption, table);
           const tc = typed[keyOf(r)];
-          const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, typedCounts(tc?.p, tc?.f)), cost: b });
-          return { r, b, c };
+          const counts = chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(tc?.p, tc?.f);
+          const cost = baseWithFitting(baseNum, r.photo.caption, table); // rate + velvet & paper
+          const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, counts), cost });
+          return { r, b: cost, c }; // the saved base is rate + velvet & paper; printing and fitting only go into retail / wholesale
         });
         if (plan.some((x) => !x.c.ok)) return setMessage({ type: "error", text: t("pr_errPrice") });
         const pick = (c, k) => (roundIt ? c[k + "Rounded"] : Math.round(c[k] * 100) / 100);
@@ -238,9 +244,6 @@ export default function AdminPricing() {
 
         <div className="pr-row pr-tools">
           <input className="field-input pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
-          <button type="button" className="btn btn-ghost btn-sm" onClick={selectAllShown} data-testid="pr-select-all">
-            {t("pr_selectAll", { n: rows.length })}
-          </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={clearSelection}>
             {t("pr_clearSel")}
           </button>

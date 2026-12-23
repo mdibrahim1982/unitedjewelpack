@@ -159,8 +159,9 @@ export default function AdminPurchaseBill() {
     const updates = [];
     for (const r of parsed.rows) {
       const m = matchProduct(r.name, products);
-      const base = baseWithFitting(ratePerPiece(r.rate), m.status === "exact" ? m.product.name : r.name, table);
-      if (m.status === "exact" && base !== null) updates.push({ folderId: m.product.folderId, photoId: m.product.photoId, key: m.product.key, base });
+      if (m.status !== "exact") continue;
+      const base = baseWithFitting(ratePerPiece(r.rate), m.product.name, table); // rate (+ velvet & paper)
+      if (base !== null) updates.push({ folderId: m.product.folderId, photoId: m.product.photoId, key: m.product.key, base });
     }
     if (updates.length) {
       setBaseUndo((prev) => {
@@ -243,14 +244,24 @@ export default function AdminPurchaseBill() {
   // fitting charges: the bill's own "… Fitting" lines first, then the saved table
   const billFitting = deriveFromBill(rows.map((r) => ({ name: r.name, perGr: ratePerPiece(r.rate) === null ? 0 : ratePerPiece(r.rate) * 144 })));
   const effFitting = mergeTables(billFitting, fitting);
+  // Base price of one piece = bill rate (+ velvet & paper charge ÷ 144 when the item has one).
+  // Printing and fitting are NOT in the base: the formula adds them when retail and wholesale are worked out,
+  // and for that the item's printing / fitting counts must be known (null counts = not known yet).
+  const baseFull = (row, name, folder) => {
+    const cost = baseWithFitting(ratePerPiece(row.rate), name, effFitting);
+    if (cost === null) return null;
+    const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.fitCount);
+    if (!counts) return { cost, base: cost, counts: null };
+    return { cost, counts, base: cost };
+  };
   const newItemPrices = (row) => {
-    const base = baseWithFitting(ratePerPiece(row.rate), row.name, effFitting); // bill rate + fitting per piece
-    if (base === null) return null;
     const folder = row.folderId && publicFolders.some((f) => f.id === row.folderId) ? row.folderId : guessFolder(row.name, publicFolders, folderMemory);
-    const f = formulaWithCounts(formula, row.name, folder, typedCounts(row.printCount, row.fitCount));
-    if (!f) return { base }; // counts not known yet: no price is worked out
-    const c = computePrices({ cost: base, ...f });
-    return c.ok ? { base, retail: c.retailRounded, wholesale: c.wholesaleRounded } : { base };
+    const bf = baseFull(row, row.name, folder);
+    if (bf === null) return null;
+    if (!bf.counts) return { base: bf.base }; // counts not known yet: no retail / wholesale is worked out
+    const f = formulaWithCounts(formula, row.name, folder, bf.counts);
+    const c = computePrices({ cost: bf.cost, ...f });
+    return c.ok ? { base: bf.base, retail: c.retailRounded, wholesale: c.wholesaleRounded } : { base: bf.base };
   };
   const folderName = (id) => products.find((p) => p.folderId === id)?.folderName || publicFolders.find((f) => f.id === id)?.name || id;
 
@@ -268,8 +279,9 @@ export default function AdminPurchaseBill() {
         ? baseOf(product.folderId, product.photoId) - (fittingFor(product.name, effFitting)?.perPiece || 0)
         : null,
     });
-    const needCounts = isNew && !chargeCountsFor(r.name, newFolder) && !typedCounts(r.printCount, r.fitCount);
-    return { row: r, match: m, product, isNew, newFolder, needCounts, ...check };
+    const rowFolder = product ? product.folderId : newFolder;
+    const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.fitCount);
+    return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
@@ -335,7 +347,7 @@ export default function AdminPurchaseBill() {
     if (billFitting.length) changeFitting(mergeTables(billFitting, fitting)); // remember the charges for the next bill
     if (saveBase) {
       await setWholesaleMany(
-        filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: baseWithFitting(ratePerPiece(a.row.rate), a.product.name, effFitting) }))
+        filled.filter((a) => a.product).map((a) => ({ folderId: a.product.folderId, photoId: a.product.photoId, base: (baseFull(a.row, a.product.name, a.product.folderId) || {}).base ?? null }))
       );
     }
     setMadeItems([...created.values()].map((k) => { const i = k.indexOf(":"); return { folderId: k.slice(0, i), photoId: k.slice(i + 1) }; }));
@@ -520,9 +532,16 @@ export default function AdminPurchaseBill() {
                       word: fittingFor(product ? product.name : row.name, effFitting).match,
                       gr: fittingFor(product ? product.name : row.name, effFitting).perGr,
                       pc: fittingFor(product ? product.name : row.name, effFitting).perPiece.toFixed(2),
-                      base: baseWithFitting(ratePerPiece(row.rate), product ? product.name : row.name, effFitting).toFixed(2),
+                      base: (baseFull(row, product ? product.name : row.name, product ? product.folderId : newFolder)?.base ?? baseWithFitting(ratePerPiece(row.rate), product ? product.name : row.name, effFitting)).toFixed(2),
                     })}
                   </p>
+                )}
+                {isNew && !chargeCountsFor(row.name, newFolder) && (
+                  <div className="pb-match pb-rowfolder" data-testid="pb-counts">
+                    <span>{t("pb_countsAsk")}</span>
+                    <input className="field-input" inputMode="numeric" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
+                    <input className="field-input" inputMode="numeric" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
+                  </div>
                 )}
                 <div className="pb-match" data-testid="pb-match">
                   {product ? (
@@ -541,13 +560,6 @@ export default function AdminPurchaseBill() {
                           ))}
                         </select>
                       </label>
-                      {!chargeCountsFor(row.name, newFolder) && (
-                        <span className="pb-rowfolder" data-testid="pb-counts">
-                          <span>{t("pb_countsAsk")}</span>
-                          <input className="field-input" inputMode="numeric" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
-                          <input className="field-input" inputMode="numeric" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
-                        </span>
-                      )}
                     </span>
                   ) : row.name.trim() ? (
                     <span className="pb-bad">

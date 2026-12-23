@@ -48,3 +48,12 @@ export function formulaWithCounts(formula, name, folderSlug, typed) {
   const c = chargeCountsFor(name, folderSlug) || typed || null;
   return c ? { ...formula, printQty: c.print, fittingQty: c.fit } : null;
 }
+
+// Printing + fitting charge for ONE piece = (printing count × ₹ + fitting count × ₹) ÷ pieces per set.
+export function printFitPerPiece(formula, counts) {
+  if (!counts) return 0;
+  const n = (v, d) => (Number.isFinite(Number(v)) && String(v).trim() !== "" ? Number(v) : d);
+  const per = n(formula.pcsPerSet, 144) || 144;
+  const x = (counts.print * n(formula.printRate, 80) + counts.fit * n(formula.fittingRate, 80)) / per;
+  return Math.round(x * 10000) / 10000;
+}
