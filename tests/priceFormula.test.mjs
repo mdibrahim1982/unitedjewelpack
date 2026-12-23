@@ -5,7 +5,7 @@ let passed = 0;
 const test = (name, fn) => { fn(); passed++; console.log("  ✓", name); };
 
 test("the defaults are 144 pieces, 7% tax, 4 × ₹80 printing, 60% retail and 25% wholesale", () => {
-  assert.deepEqual(FORMULA_DEFAULTS, { pcsPerSet: 144, taxPct: 7, printQty: 4, printRate: 80, retailMarginPct: 60, wholesaleMarginPct: 25 });
+  assert.deepEqual(FORMULA_DEFAULTS, { pcsPerSet: 144, taxPct: 7, printQty: 4, printRate: 80, fittingQty: 0, fittingRate: 80, retailMarginPct: 60, wholesaleMarginPct: 25 });
 });
 test("cost 3.75 → retail 9.9756 (₹10.00), wholesale 7.7934 (₹7.80)", () => {
   const r = computePrices({ cost: "3.75" });
@@ -39,3 +39,14 @@ test("missing or bad inputs are refused with a reason", () => {
   assert.equal(computePrices({ cost: 2, retailMarginPct: "x" }).code, "retailMargin");
 });
 console.log(`\n${passed} passed`);
+
+test("printing and fitting counts are charged separately: 1x4 = 4 + 4 at ₹80 each = ₹640 per set", () => {
+  const legacy = computePrices({ cost: 3.75 });
+  assert.equal(legacy.retailRounded, 10.0); // unchanged: 4 printings, no fitting = ₹320
+  const x4 = computePrices({ cost: 3.75, printQty: 4, fittingQty: 4 });
+  // (3.75×144 = 540; +7% = 577.8; +640 = 1217.8; +60% = 1948.48; ÷144 = 13.5311)
+  assert.equal(x4.retail, 13.5311);
+  assert.equal(x4.retailRounded, 13.55);
+  const zip = computePrices({ cost: 3.75, printQty: 5, fittingQty: 0 });
+  assert.equal(zip.retail, ((540 * 1.07 + 400) * 1.6) / 144 > 0 ? Math.round((((540 * 1.07 + 400) * 1.6) / 144) * 10000) / 10000 : 0);
+});

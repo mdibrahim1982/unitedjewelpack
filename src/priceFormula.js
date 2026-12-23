@@ -2,7 +2,7 @@
 //
 //   gross cost   = cost per piece × pieces per set (144)
 //   + transport & tax        (7 %)
-//   + printing & fitting     (4 × ₹80 = ₹320 per set)
+//   + printing & fitting     (printing count × ₹80 + fitting count × ₹80; the default 4 + 0 = ₹320 per set)
 //   + profit margin          (retail 60 %, wholesale 25 %)
 //   ÷ pieces per set         → price per piece
 //
@@ -12,8 +12,10 @@
 export const FORMULA_DEFAULTS = {
   pcsPerSet: 144,
   taxPct: 7,
-  printQty: 4,
+  printQty: 4, // printing count
   printRate: 80,
+  fittingQty: 0, // fitting count
+  fittingRate: 80,
   retailMarginPct: 60,
   wholesaleMarginPct: 25,
 };
@@ -46,14 +48,16 @@ export function computePrices(input = {}) {
   const tax = num(f.taxPct);
   const qty = num(f.printQty);
   const rate = num(f.printRate);
+  const fqty = num(f.fittingQty);
+  const frate = num(f.fittingRate);
   const rm = num(f.retailMarginPct);
   const wm = num(f.wholesaleMarginPct);
   if (!(cost > 0)) return { ok: false, code: "cost" };
   if (!(pcs > 0)) return { ok: false, code: "pieces" };
-  for (const [v, code] of [[tax, "tax"], [qty, "printing"], [rate, "printing"], [rm, "retailMargin"], [wm, "wholesaleMargin"]]) {
+  for (const [v, code] of [[tax, "tax"], [qty, "printing"], [rate, "printing"], [fqty, "printing"], [frate, "printing"], [rm, "retailMargin"], [wm, "wholesaleMargin"]]) {
     if (!Number.isFinite(v) || v < 0) return { ok: false, code };
   }
-  const printTotal = qty * rate;
+  const printTotal = qty * rate + fqty * frate;
   const round4 = (x) => Math.round(x * 10000) / 10000;
   const retail = round4(perPiece(cost, pcs, tax, printTotal, rm));
   const wholesale = round4(perPiece(cost, pcs, tax, printTotal, wm));

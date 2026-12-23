@@ -5,6 +5,7 @@ import { useWholesale } from "../wholesaleStore";
 import { listPurchaseBills, isBillApplied } from "../purchaseBillStore";
 import { readBill } from "../billOcr";
 import { computePrices } from "../priceFormula";
+import { formulaWithCounts, chargeCountsFor, typedCounts } from "../chargeCounts";
 import { readFormula } from "./AdminPricing";
 import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
@@ -47,7 +48,7 @@ export default function AdminPurchaseBill() {
   const [fitting, setFitting] = useState(readFittingTable);
   const changeFitting = (next) => { setFitting(next); saveFittingTable(next); };
   const nextId = useRef(1);
-  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", fromOcr: false, ...r });
+  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", printCount: "", fitCount: "", fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
   const [pasteText, setPasteText] = useState("");
   const [file, setFile] = useState(null); // { url, type, name }
@@ -245,7 +246,10 @@ export default function AdminPurchaseBill() {
   const newItemPrices = (row) => {
     const base = baseWithFitting(ratePerPiece(row.rate), row.name, effFitting); // bill rate + fitting per piece
     if (base === null) return null;
-    const c = computePrices({ cost: base, ...formula });
+    const folder = row.folderId && publicFolders.some((f) => f.id === row.folderId) ? row.folderId : guessFolder(row.name, publicFolders, folderMemory);
+    const f = formulaWithCounts(formula, row.name, folder, typedCounts(row.printCount, row.fitCount));
+    if (!f) return { base }; // counts not known yet: no price is worked out
+    const c = computePrices({ cost: base, ...f });
     return c.ok ? { base, retail: c.retailRounded, wholesale: c.wholesaleRounded } : { base };
   };
   const folderName = (id) => products.find((p) => p.folderId === id)?.folderName || publicFolders.find((f) => f.id === id)?.name || id;
@@ -264,7 +268,8 @@ export default function AdminPurchaseBill() {
         ? baseOf(product.folderId, product.photoId) - (fittingFor(product.name, effFitting)?.perPiece || 0)
         : null,
     });
-    return { row: r, match: m, product, isNew, newFolder, ...check };
+    const needCounts = isNew && !chargeCountsFor(r.name, newFolder) && !typedCounts(r.printCount, r.fitCount);
+    return { row: r, match: m, product, isNew, newFolder, needCounts, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
@@ -272,6 +277,7 @@ export default function AdminPurchaseBill() {
   if (noNumber) problems.push(t("pb_errBillHead"));
   if (filled.length === 0) problems.push(t("pb_errNoRows"));
   if (filled.some((a) => !a.product && !a.isNew)) problems.push(t("pb_errUnmatched"));
+  if (filled.some((a) => a.needCounts)) problems.push(t("pb_errCounts"));
   if (filled.some((a) => a.errors.length)) problems.push(t("pb_errFigures"));
   if (!totalMatches(filled.map((a) => a.row), printedTotal)) problems.push(t("pb_errTotal", { sum: money(sumAmounts(filled.map((a) => a.row))) }));
   const canApply = problems.length === 0 && !busy;
@@ -535,6 +541,13 @@ export default function AdminPurchaseBill() {
                           ))}
                         </select>
                       </label>
+                      {!chargeCountsFor(row.name, newFolder) && (
+                        <span className="pb-rowfolder" data-testid="pb-counts">
+                          <span>{t("pb_countsAsk")}</span>
+                          <input className="field-input" inputMode="numeric" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
+                          <input className="field-input" inputMode="numeric" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
+                        </span>
+                      )}
                     </span>
                   ) : row.name.trim() ? (
                     <span className="pb-bad">

@@ -5,6 +5,7 @@ import { usePhotoStore } from "../photoStore";
 import { usePricing, parsePrice, formatMoney } from "../pricingStore";
 import { useWholesale } from "../wholesaleStore";
 import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
+import { formulaWithCounts, chargeCountsFor, typedCounts } from "../chargeCounts";
 
 // One form to price many products at once. The admin types only the BASE (cost) price per
 // piece; the form works out both prices with the margin formula (priceFormula.js):
@@ -42,6 +43,7 @@ export default function AdminPricing() {
   const [base, setBase] = useState("");
   const [formula, setFormula] = useState(readFormula);
   const [roundIt, setRoundIt] = useState(true);
+  const [typed, setTyped] = useState({}); // item key → { p, f } counts typed for items not in the printing/fitting list
   const [addFit, setAddFit] = useState(false); // typed base is the bill rate: add each item's own fitting
   const skipCalc = useRef(null); // base text just filled in from a product: leave its saved prices alone
   const result = useMemo(() => computePrices({ ...formula, cost: base }), [formula, base]);
@@ -139,9 +141,12 @@ export default function AdminPricing() {
       if (addFit) {
         // each item: base = typed rate + its own fitting, retail and wholesale from the formula
         const table = readFittingTable();
+        const missing = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) && !typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
+        if (missing.length) return setMessage({ type: "error", text: t("pr_errCounts") + " " + missing.slice(0, 5).map((r) => r.photo.caption).join(", ") });
         const plan = picked.map((r) => {
           const b = baseWithFitting(baseNum, r.photo.caption, table);
-          const c = computePrices({ ...formula, cost: b });
+          const tc = typed[keyOf(r)];
+          const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, typedCounts(tc?.p, tc?.f)), cost: b });
           return { r, b, c };
         });
         if (plan.some((x) => !x.c.ok)) return setMessage({ type: "error", text: t("pr_errPrice") });
@@ -209,11 +214,14 @@ export default function AdminPricing() {
         <details className="pr-calc">
           <summary>{t("pr_formulaTitle")}</summary>
           <p className="pr-hint">{t("pr_formulaHint")}</p>
+          <p className="pr-hint">{t("pr_countsHint")}</p>
           <div className="pr-calc-grid">
             {formulaInput("pcsPerSet", t("pr_pcs"))}
             {formulaInput("taxPct", t("pr_tax"))}
             {formulaInput("printQty", t("pr_printQty"))}
             {formulaInput("printRate", t("pr_printRate"))}
+            {formulaInput("fittingQty", t("pr_fitQty"))}
+            {formulaInput("fittingRate", t("pr_fitRate"))}
             {formulaInput("retailMarginPct", t("pr_retailMargin"))}
             {formulaInput("wholesaleMarginPct", t("pr_wholesaleMargin"))}
           </div>
@@ -311,6 +319,13 @@ export default function AdminPricing() {
                   }).join(" · ") + (picked.length > 6 ? ` · +${picked.length - 6}` : "")}
             </p>
           )}
+          {addFit && picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 12).map((r) => (
+            <div className="pr-hint" key={keyOf(r)} data-testid="pr-counts-row">
+              <span>{r.photo.caption}: </span>
+              <input className="field-input" inputMode="numeric" placeholder={t("pr_printCount")} value={typed[keyOf(r)]?.p ?? ""} data-testid="pr-printcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], p: e.target.value } })} />
+              <input className="field-input" inputMode="numeric" placeholder={t("pr_fitCount")} value={typed[keyOf(r)]?.f ?? ""} data-testid="pr-fitcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], f: e.target.value } })} />
+            </div>
+          ))}
           {wholesaleAboveRetail && !addFit && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
           {message && (
             <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
