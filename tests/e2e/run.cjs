@@ -533,6 +533,9 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(150);
   check("Clear unticks the products AND empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
   await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick it again for the steps below
+  await firstItem.locator("input[type=checkbox]").uncheck(); await page.waitForTimeout(150);
+  check("un-ticking the product empties the base, retail and wholesale boxes", (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
+  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
   // ---- typing a base calculates retail and wholesale for each ticked item with ITS printing & fitting counts (no tick box) ----
   check("there is no fitting tick box any more", (await page.locator('[data-testid="pr-addfit"]').count()) === 0);
   await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);

@@ -98,7 +98,17 @@ export default function AdminPricing() {
   function toggleRow(r, on) {
     const k = keyOf(r);
     setSelected((sel) => ({ ...sel, [k]: on }));
-    if (!on) return;
+    if (!on) {
+      // un-ticking empties the boxes at the bottom too
+      skipCalc.current = null;
+      setBase("");
+      setRetail("");
+      setWholesale("");
+      setManualPrices(false);
+      setTyped((m) => { const n = { ...m }; delete n[k]; return n; });
+      setMessage(null);
+      return;
+    }
     const b = baseOf(r.folderId, r.photo.id);
     const w = wholesaleOf(r.folderId, r.photo.id);
     const rt = hasOwnPrice(r.photo) ? unitPriceOf(r.photo) : null;
