@@ -812,6 +812,7 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-make-all-new").click(); await page.waitForTimeout(150);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbl("pb-new").count()) === 17 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());
   const folderOpts = await pbl("pb-rowfolder").first().locator("option").evaluateAll((o) => o.map((x) => x.value));
+  check("the folder beside each new item is worked out from its name (N. Inox 1X4 Red → Set Boxes)", (await pbl("pb-rowfolder").first().inputValue()) === "set-boxes");
   check("every new item has its own folder choice next to it", (await pbl("pb-rowfolder").count()) === 17 && folderOpts.length >= 2);
   await pbl("pb-rowfolder").nth(3).selectOption(folderOpts[1]); // N. Inox 1X4 Cream → another folder
   await pbl("pb-apply").click(); await page.waitForTimeout(150);
@@ -820,7 +821,7 @@ const check = (name, ok, extra = "") => {
   const tvlItems = Object.values(pAll).flatMap((f) => f.added || []).filter((a) => a.noPhoto);
   check("17 products without photos were created with stock: 153 GR × 144 = 22032 pieces in total", tvlItems.filter((a) => a.caption !== "Brand New Ring Box").length === 17 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box").reduce((n, a) => n + a.stock, 0) === 22032);
   check("e.g. N. Inox 1X4 Cream has 432 pieces (3 GR) and a price", (() => { const it = tvlItems.find((a) => a.caption === "N. Inox 1X4 Cream"); return it && it.stock === 432 && it.price > 0; })());
-  check("each item went to the folder chosen beside it (Cream → the other folder, the other 16 → default)", ((pAll[folderOpts[1]] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Cream") && ((pAll[folderOpts[0]] || {}).added || []).filter((a) => a.noPhoto && a.caption !== "Brand New Ring Box").length === 16);
+  check("each item went to its folder: Cream to the one picked by hand, N. Inox 1X4 Red to Set Boxes (worked out from '1X4')", ((pAll[folderOpts[1]] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Cream") && ((pAll["set-boxes"] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Red"));
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);

@@ -8,7 +8,7 @@
     "build": "vite build",
     "hash-images": "node scripts/hash-base-images.mjs",
     "test:e2e": "node tests/e2e/run.cjs",
-    "test": "node tests/inventoryLedger.test.mjs && node tests/mockData.test.mjs && node tests/customerDetails.test.mjs && node tests/activeSession.test.mjs && node tests/money.test.mjs && node tests/whatsappKeys.test.mjs && node tests/knownCustomers.test.mjs && node tests/duplicates.test.mjs && node tests/ordersRemote.test.mjs && node tests/session.test.mjs && node tests/migration.test.mjs && node tests/invoice.test.mjs && node tests/catalogSync.test.mjs && node tests/sessionLock.test.mjs && node tests/priceFormula.test.mjs && node tests/purchaseBills.test.mjs tests/photoKit.test.mjs tests/githubSave.test.mjs tests/fittingCharges.test.mjs",
+    "test": "node tests/inventoryLedger.test.mjs && node tests/mockData.test.mjs && node tests/customerDetails.test.mjs && node tests/activeSession.test.mjs && node tests/money.test.mjs && node tests/whatsappKeys.test.mjs && node tests/knownCustomers.test.mjs && node tests/duplicates.test.mjs && node tests/ordersRemote.test.mjs && node tests/session.test.mjs && node tests/migration.test.mjs && node tests/invoice.test.mjs && node tests/catalogSync.test.mjs && node tests/sessionLock.test.mjs && node tests/priceFormula.test.mjs && node tests/purchaseBills.test.mjs tests/photoKit.test.mjs tests/githubSave.test.mjs tests/fittingCharges.test.mjs tests/folderGuess.test.mjs",
     "preview": "vite preview",
     "test:rules": "npx -y firebase-tools@13 emulators:exec --only firestore --project unitedjewelpack-rules-test \"node tests/firestore.rules.test.mjs\"",
     "test:e2e:firebase": "node tests/e2e/firebase.cjs"

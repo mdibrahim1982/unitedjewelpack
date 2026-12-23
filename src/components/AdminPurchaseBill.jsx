@@ -10,6 +10,7 @@ import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
   parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
+import { guessFolder, readFolderMemory, rememberFolder } from "../folderGuess";
 import { readFittingTable, saveFittingTable, fittingFor, baseWithFitting, deriveFromBill, mergeTables } from "../fittingCharges";
 import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 import ConfirmDialog from "./ConfirmDialog";
@@ -37,7 +38,7 @@ export default function AdminPurchaseBill() {
   const [billNo, setBillNo] = useState("");
   const [printedTotal, setPrintedTotal] = useState("");
   const [qtyUnit, setQtyUnit] = useState("gr");
-  const newFolderId = publicFolders[0]?.id || ""; // a new item goes to the first folder until its own folder is picked in its row
+  const folderMemory = readFolderMemory();
   const [ocr, setOcr] = useState({ state: "idle", progress: 0 }); // idle | reading | done | failed
   const [ocrText, setOcrText] = useState("");
   const ocrSeq = useRef(0);
@@ -254,7 +255,7 @@ export default function AdminPurchaseBill() {
     const m = matchProduct(r.name, products);
     const chosen = r.key ? byKey.get(r.key) : m.status === "exact" ? m.product : null;
     const product = chosen || null;
-    const newFolder = r.folderId && publicFolders.some((f) => f.id === r.folderId) ? r.folderId : newFolderId; // own choice, else the default
+    const newFolder = r.folderId && publicFolders.some((f) => f.id === r.folderId) ? r.folderId : guessFolder(r.name, publicFolders, folderMemory); // own choice, else worked out from the name
     const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolder;
     const check = checkRow(r, {
       qtyUnit,
@@ -295,6 +296,7 @@ export default function AdminPurchaseBill() {
       const nk = createdKey(a);
       if (created.has(nk)) continue;
       const photoId = await addNewItem(a.newFolder, a.row.name.trim());
+      rememberFolder(a.row.name, a.newFolder); // next time this name goes to the same folder
       const pr = newItemPrices(a.row);
       if (pr && pr.retail) await updatePrice(a.newFolder, photoId, pr.retail);
       if (pr) await setWholesaleMany([{ folderId: a.newFolder, photoId, price: pr.wholesale ?? undefined, base: pr.base }]);
@@ -527,7 +529,7 @@ export default function AdminPurchaseBill() {
                       <button type="button" className="link-btn" data-testid="pb-new-undo" onClick={() => setRow(row.id, { newItem: false, folderId: "" })}>{t("pb_undo")}</button>
                       <label className="pb-rowfolder">
                         <span>{t("pb_itemFolder")}</span>
-                        <select className="field-input" value={newFolder} data-testid="pb-rowfolder" onChange={(e) => setRow(row.id, { folderId: e.target.value })}>
+                        <select className="field-input" value={newFolder} data-testid="pb-rowfolder" onChange={(e) => { setRow(row.id, { folderId: e.target.value }); rememberFolder(row.name, e.target.value); }}>
                           {publicFolders.map((f) => (
                             <option key={f.id} value={f.id}>{translateFolderName(lang, f.slug, f.name)}</option>
                           ))}
