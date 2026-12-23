@@ -536,6 +536,12 @@ const check = (name, ok, extra = "") => {
   await firstItem.locator("input[type=checkbox]").uncheck(); await page.waitForTimeout(150);
   check("un-ticking the product empties the base, retail and wholesale boxes", (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
   await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
+  const vpBefore = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200);
+  await page.evaluate(() => { document.querySelector('[data-testid="pr-apply"]').textContent = "12 பொருட்களுக்குப் பயன்படுத்து"; }); // the longest (Tamil) label
+  const ab = await page.locator('[data-testid="pr-apply"]').boundingBox(); const cb = await page.locator('[data-testid="pr-clear"]').boundingBox();
+  check("on a 360px phone the Apply and Clear buttons stay fully on screen", ab && cb && ab.x >= 0 && ab.x + ab.width <= 360 && cb.x >= 0 && cb.x + cb.width <= 360, JSON.stringify([ab, cb]));
+  await page.setViewportSize(vpBefore || { width: 1280, height: 800 }); await page.waitForTimeout(150);
   // ---- typing a base calculates retail and wholesale for each ticked item with ITS printing & fitting counts (no tick box) ----
   check("there is no fitting tick box any more", (await page.locator('[data-testid="pr-addfit"]').count()) === 0);
   await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);

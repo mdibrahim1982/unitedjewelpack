@@ -1470,7 +1470,10 @@ header.site.banner::after{ display:none; }
 .pr-msg{ margin:0; padding:8px 12px; border-radius:8px; font-size:.9rem; }
 .pr-msg-ok{ background:#ecfdf5; color:#065f46; }
 .pr-msg-err{ background:#fef2f2; color:#991b1b; }
-.pr-actions{ display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.pr-actions{ display:flex; align-items:center; justify-content:space-between; gap:8px 12px; flex-wrap:wrap; }
+.pr-actions .pr-count{ flex:1 1 100%; }
+.pr-actions .btn{ flex:1 1 0; min-width:0; white-space:normal; }
+@media (min-width:600px){ .pr-actions .pr-count{ flex:1 1 auto; } .pr-actions .btn{ flex:0 0 auto; } }
 /* the price boxes + Apply: always on screen while the product list scrolls (above the floating buttons) */
 .pr-dock{ position:sticky; bottom:0; z-index:100; background:#fff; border-top:2px solid #b3141c; box-shadow:0 -6px 18px rgba(0,0,0,.12); padding:10px 12px calc(10px + var(--safe-bottom, 0px)); margin:0 -12px; display:flex; flex-direction:column; gap:8px; }
 .pr-dock-inputs{ display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
