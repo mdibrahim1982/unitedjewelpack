@@ -257,6 +257,20 @@ service cloud.firestore {
                 && request.resource.data.base < 1000000));
     }
 
+    // ------------------------------------------------- printing & fitting charges per item
+    // PRIVATE (cost information): quantity and ₹ each of printing and fitting, edited on the admin's Prices tab.
+    match /itemCharges/{key} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['name', 'pq', 'pr', 'fq', 'fr', 'updatedAt'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 120
+        && request.resource.data.pq is number && request.resource.data.pq >= 0 && request.resource.data.pq <= 100
+        && request.resource.data.fq is number && request.resource.data.fq >= 0 && request.resource.data.fq <= 100
+        && request.resource.data.pr is number && request.resource.data.pr >= 0 && request.resource.data.pr <= 100000
+        && request.resource.data.fr is number && request.resource.data.fr >= 0 && request.resource.data.fr <= 100000;
+    }
+
     // everything else is closed
   }
 }

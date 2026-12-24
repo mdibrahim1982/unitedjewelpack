@@ -219,6 +219,21 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await page.reload(); await page.waitForTimeout(700);
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
   check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹7\.8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
+  // printing & fitting charges edited on screen are saved in the admin-only itemCharges collection
+  await page.locator('[data-testid="pr-charges"] summary').click();
+  const chRow = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
+  check("a product left blank in the sheet (Crystal Round Box) shows empty charge boxes", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "");
+  for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"], ["fr", "40"]]) await chRow.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
+  await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(700);
+  const chDoc = await doc("itemCharges/crystalroundbox");
+  check("saving writes itemCharges/<name key> with the four numbers", chDoc && chDoc.name === "Crystal Round Box" && chDoc.pq === 3 && chDoc.pr === 80 && chDoc.fq === 2 && chDoc.fr === 40, JSON.stringify(chDoc));
+  await page.reload(); await page.waitForTimeout(700);
+  await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
+  await page.locator('[data-testid="pr-charges"] summary').click();
+  const chRow2 = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
+  check("after a reload the saved charges are shown again (live from Firestore)", (await chRow2.locator('[data-testid="pr-ch-pq"]').inputValue()) === "3" && (await chRow2.locator('[data-testid="pr-ch-fr"]').inputValue()) === "40");
+  await chRow2.locator('[data-testid="pr-ch-reset"]').click(); await page.waitForTimeout(700);
+  check("reset deletes the saved document", (await doc("itemCharges/crystalroundbox")) === undefined);
   await page.evaluate(() => { sessionStorage.clear(); });
 
   console.log("\n9. Migration: this browser's old data → Firestore, once");

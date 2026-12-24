@@ -6,6 +6,7 @@ import { listPurchaseBills, isBillApplied } from "../purchaseBillStore";
 import { readBill } from "../billOcr";
 import { computePrices } from "../priceFormula";
 import { formulaWithCounts, chargeCountsFor, typedCounts } from "../chargeCounts";
+import { useItemCharges } from "../itemChargesStore";
 import { readFormula } from "./AdminPricing";
 import {
   matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
@@ -34,6 +35,7 @@ export default function AdminPurchaseBill() {
   const [alsoItems, setAlsoItems] = useState(true); // when deleting a bill: also move the items it created to Backup // an applied bill the admin is about to delete
   const [madeItems, setMadeItems] = useState([]); // items created by the last bill, so photos can be added
   const { baseOf, setWholesaleMany } = useWholesale();
+  useItemCharges(); // re-renders this page when the saved charges change
 
   const [billDate, setBillDate] = useState(todayStr());
   const [billNo, setBillNo] = useState("");

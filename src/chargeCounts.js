@@ -3,7 +3,15 @@
 // The kind is worked out from the item's NAME first (1x2, 1x4, No.1), otherwise from its FOLDER.
 // Products that match nothing have no counts: the admin types them.
 import { ITEM_CHARGES } from "./itemCharges.js";
-const squash = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+export const chargeKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+const squash = chargeKey;
+
+// The admin's saved changes (edited on the Prices tab, kept in Firestore `itemCharges`), key → [pq, pr, fq, fr].
+// They win over the built-in sheet in itemCharges.js. Set by ItemChargesProvider.
+let overrides = {};
+export function setChargeOverrides(map) {
+  overrides = map && typeof map === "object" ? map : {};
+}
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 // [pattern, printing count, fitting count] — the first match wins
@@ -38,10 +46,11 @@ export const RATE_OVERRIDES = {
 
 // folderSlug may be a backup folder ("backup-ring-boxes"). → { print, fit } or null
 export function chargeCountsFor(name, folderSlug) {
-  // 1) the admin's sheet, by product name (a blank row there = counts must be typed)
+  // 1) the admin's saved charges, then the built-in sheet, by product name (a blank row = counts must be typed)
   const k = squash(name);
-  if (Object.prototype.hasOwnProperty.call(ITEM_CHARGES, k)) {
-    const r = ITEM_CHARGES[k];
+  const has = (o) => Object.prototype.hasOwnProperty.call(o, k);
+  if (has(overrides) || has(ITEM_CHARGES)) {
+    const r = has(overrides) ? overrides[k] : ITEM_CHARGES[k];
     return r ? { print: r[0], printRate: r[1], fit: r[2], fittingRate: r[3] } : null;
   }
   // 2) products not in the sheet (new ones): by words in the name, then by folder

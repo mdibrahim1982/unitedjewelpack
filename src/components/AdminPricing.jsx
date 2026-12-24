@@ -4,7 +4,8 @@ import { usePhotoStore } from "../photoStore";
 import { usePricing, parsePrice, formatMoney } from "../pricingStore";
 import { useWholesale } from "../wholesaleStore";
 import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
-import { formulaWithCounts, chargeCountsFor, typedCounts } from "../chargeCounts";
+import { formulaWithCounts, chargeCountsFor, typedCounts, chargeKey } from "../chargeCounts";
+import { useItemCharges } from "../itemChargesStore";
 
 // One form to price many products at once. The admin types only the BASE (cost) price per
 // piece; the form works out both prices with the margin formula (priceFormula.js):
@@ -29,6 +30,7 @@ export default function AdminPricing() {
   const { folders, publicFolders, updatePrice } = usePhotoStore();
   const { unitPriceOf, hasOwnPrice } = usePricing();
   const { wholesaleOf, baseOf, setWholesaleMany } = useWholesale();
+  const { saved: savedCharges, saveCharges, resetCharges } = useItemCharges(); // re-renders this page when a charge is saved
 
   const [folderId, setFolderId] = useState(""); // "" = All folders
   const [search, setSearch] = useState("");
@@ -162,6 +164,42 @@ export default function AdminPricing() {
   const baseNum = baseText === "" ? null : parsePrice(baseText);
   const addFit = baseText !== "" && !manualPrices; // base typed: per-item calculation
   const wholesaleAboveRetail = retailNum !== null && wholesaleNum !== null && wholesaleNum > retailNum;
+
+  // ---- printing & fitting charges per item (edited here, saved in Firestore) ----
+  const [chEdit, setChEdit] = useState({}); // key → { pq, pr, fq, fr } typed but not saved yet
+  const [chMore, setChMore] = useState(false);
+  const [chMsg, setChMsg] = useState(null);
+  const chItems = (() => {
+    const seen = new Set();
+    const out = [];
+    for (const r of rows) {
+      const k = chargeKey(r.photo.caption);
+      if (!k || seen.has(k)) continue;
+      seen.add(k);
+      out.push(r);
+    }
+    return out;
+  })();
+  const chValues = (r) => {
+    const k = chargeKey(r.photo.caption);
+    if (chEdit[k]) return chEdit[k];
+    const c = chargeCountsFor(r.photo.caption, r.folderId);
+    const f = (v) => (v === undefined || v === null ? "" : String(v));
+    return c ? { pq: f(c.print), pr: f(c.printRate ?? formula.printRate), fq: f(c.fit), fr: f(c.fittingRate ?? formula.fittingRate) } : { pq: "", pr: "", fq: "", fr: "" };
+  };
+  const chSet = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v } }));
+  async function chSave(r) {
+    const res = await saveCharges(r.photo.caption, chValues(r));
+    if (res.ok) {
+      setChEdit((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
+      setChMsg({ type: "ok", text: t("pr_chSaved", { name: r.photo.caption }) });
+    } else setChMsg({ type: "error", text: res.code === "invalid" ? t("pr_chInvalid") : t("pr_errSave") });
+  }
+  async function chReset(r) {
+    const res = await resetCharges(r.photo.caption);
+    setChEdit((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
+    setChMsg(res.ok ? { type: "ok", text: t("pr_chResetDone", { name: r.photo.caption }) } : { type: "error", text: t("pr_errSave") });
+  }
 
   // ---- recalculate retail and wholesale of the SHOWN products from their already saved base ----
   const [recalc, setRecalc] = useState(null); // { plan, noBase, noCounts }
@@ -298,8 +336,42 @@ export default function AdminPricing() {
           )}
         </details>
 
+        <details className="pr-chbox" data-testid="pr-charges">
+          <summary>{t("pr_chTitle")}</summary>
+          <p className="pr-hint">{t("pr_chHint")}</p>
+          {chMsg && <p className={"pr-msg " + (chMsg.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-ch-msg">{chMsg.text}</p>}
+          {(chMore ? chItems : chItems.slice(0, 25)).map((r) => {
+            const k = chargeKey(r.photo.caption);
+            const v = chValues(r);
+            const input = (field, label) => (
+              <label className="pr-calc-field">
+                <span>{label}</span>
+                <input className="field-input" inputMode="decimal" value={v[field]} data-testid={"pr-ch-" + field} onChange={(e) => chSet(r, field, e.target.value)} />
+              </label>
+            );
+            return (
+              <div className="pr-ch-row" key={k} data-testid="pr-ch-row">
+                <strong>{r.photo.caption}{savedCharges[k] ? <small> · {t("pr_chEdited")}</small> : null}{!chargeCountsFor(r.photo.caption, r.folderId) && !chEdit[k] ? <small className="pr-warn"> · {t("pr_chBlank")}</small> : null}</strong>
+                <div className="pr-calc-grid">
+                  {input("pq", t("pr_printQty"))}
+                  {input("pr", t("pr_printRate"))}
+                  {input("fq", t("pr_fitQty"))}
+                  {input("fr", t("pr_fitRate"))}
+                </div>
+                <div className="pr-ch-btns">
+                  <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-ch-save">{t("pr_chSave")}</button>
+                  {savedCharges[k] && <button type="button" className="btn btn-ghost btn-sm" onClick={() => chReset(r)} data-testid="pr-ch-reset">{t("pr_chReset")}</button>}
+                </div>
+              </div>
+            );
+          })}
+          {!chMore && chItems.length > 25 && (
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChMore(true)} data-testid="pr-ch-more">{t("pr_chMore", { n: chItems.length - 25 })}</button>
+          )}
+        </details>
+
         <div className="pr-row pr-tools">
-          <input className="field-input pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
+          <input className="field-input pr-search" data-testid="pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
         <div className="pr-table-wrap">

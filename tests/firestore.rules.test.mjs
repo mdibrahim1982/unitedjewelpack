@@ -158,6 +158,23 @@ await test("purchase bills: admin creates once; never edited, deleted or read by
   await assertFails(setDoc(doc(asAdmin(), "purchaseBills/2026-12-21_b-3"), { ...bill, rows: [] }));
 });
 
+// ---------------------------------------------------------- printing & fitting charges (admin only)
+await test("item charges: an admin can write and read them; others can not", async () => {
+  const ok = { name: "S.K.Mini(Cream)", pq: 1, pr: 80, fq: 1, fr: 80, updatedAt: "t" };
+  await assertSucceeds(setDoc(doc(asAdmin(), "itemCharges/skminicream"), ok));
+  await assertSucceeds(getDoc(doc(asAdmin(), "itemCharges/skminicream")));
+  await assertSucceeds(setDoc(doc(asAdmin(), "itemCharges/skminicream"), { ...ok, pr: 5, fr: 0 }));
+  await assertSucceeds(deleteDoc(doc(asAdmin(), "itemCharges/skminicream")));
+  await assertFails(getDoc(doc(asCustomer(), "itemCharges/skminicream")));
+  await assertFails(getDoc(doc(asRep1(), "itemCharges/skminicream")));
+  await assertFails(getDoc(doc(signedOut(), "itemCharges/skminicream")));
+  await assertFails(setDoc(doc(asCustomer(), "itemCharges/skminicream"), ok));
+  await assertFails(setDoc(doc(asRep1(), "itemCharges/skminicream"), ok));
+  await assertFails(setDoc(doc(asAdmin(), "itemCharges/x"), { ...ok, pq: -1 }));
+  await assertFails(setDoc(doc(asAdmin(), "itemCharges/x"), { ...ok, pr: "80" }));
+  await assertFails(setDoc(doc(asAdmin(), "itemCharges/x"), { ...ok, extra: 1 }));
+  await assertFails(setDoc(doc(asAdmin(), "itemCharges/x"), { ...ok, name: "" }));
+});
 // ---------------------------------------------------------- wholesale prices (admin only)
 await test("wholesale prices: an admin can write and read them", async () => {
   await assertSucceeds(setDoc(doc(asAdmin(), "wholesalePrices/ring-boxes:1"), { price: 8, updatedAt: "t" }));
