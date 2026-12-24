@@ -476,7 +476,8 @@ const check = (name, ok, extra = "") => {
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   check("the folder's backup product is in the same list (no separate Backup choice or label)", (await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).count()) === 1 && (await page.locator(".pr-badge").count()) === 0 && !/backup/i.test(await page.locator('[data-testid="admin-pricing"] form').innerText()));
   // base price → both prices are worked out
-  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
+  const counts22 = async () => { if (await page.locator('[data-testid="pr-printcount"]').count()) { await page.fill('[data-testid="pr-printcount"]', "2"); await page.fill('[data-testid="pr-fitcount"]', "2"); } await page.waitForTimeout(150); }; // the sheet leaves some products blank: type 2 + 2
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150); await counts22();
   check("typing only the base price 3.75 fills retail ₹10 and wholesale ₹7.80 (rounded up to 5 paise)", (await page.inputValue('[data-testid="pr-retail"]')) === "10" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "7.8");
   await page.locator(".pr-calc summary").evaluate((e) => e.click());
   check("the exact figures are shown under Formula settings", /retail 9\.9756, wholesale 7\.7934/.test(await page.locator('[data-testid="pr-calc-exact"]').innerText()));
@@ -512,7 +513,7 @@ const check = (name, ok, extra = "") => {
   const nId = nKey.split(":")[1];
   check("retail price set on the folder product AND on its backup copy", paP["ring-boxes"].prices[nId] === 10 && paP["backup-ring-boxes"].added[0].price === 10, JSON.stringify([paP["ring-boxes"].prices, paP["backup-ring-boxes"].added[0].price]));
   // base price only: both prices come from the formula and the base is kept (admin only)
-  await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await counts22();
   check("base 4.75 → retail ₹11.70 and wholesale ₹9.15", (await page.inputValue('[data-testid="pr-retail"]')) === "11.7" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.15");
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   const whB = await ls("ujp_wholesale_v1"); const pbB = await patches();
@@ -544,17 +545,33 @@ const check = (name, ok, extra = "") => {
   await page.setViewportSize(vpBefore || { width: 1280, height: 800 }); await page.waitForTimeout(150);
   // ---- typing a base calculates retail and wholesale for each ticked item with ITS printing & fitting counts (no tick box) ----
   check("there is no fitting tick box any more", (await page.locator('[data-testid="pr-addfit"]').count()) === 0);
-  await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(150); await counts22();
   check("typing base 5 fills retail 12.15 and wholesale 9.5 (ring: 2 printings + 2 fittings)", (await page.inputValue('[data-testid="pr-retail"]')) === "12.15" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.5", (await page.inputValue('[data-testid="pr-retail"]')) + "/" + (await page.inputValue('[data-testid="pr-wholesale"]')));
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   const whF = await ls("ujp_wholesale_v1"); const paF = await patches();
   check("applied: base 5 as typed, wholesale 9.5 and retail 12.15 from the formula", whF[nKey].base === 5 && whF[nKey].price === 9.5 && paF["ring-boxes"].prices[nId] === 12.15, JSON.stringify([whF[nKey], paF["ring-boxes"].prices[nId]]));
-  await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300); // put the 4.75 base back for the next steps
+  await page.fill('[data-testid="pr-base"]', "4.75"); await page.waitForTimeout(150); await counts22(); await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300); // put the 4.75 base back for the next steps
   // retail only: wholesale and base stay
   await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', "12"); await page.fill('[data-testid="pr-wholesale"]', "");
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
   const wh2 = await ls("ujp_wholesale_v1"); const pbp = await patches();
   check("an empty wholesale box leaves the wholesale and base prices alone; retail is updated", wh2[nKey].price === 9.15 && wh2[nKey].base === 4.75 && pbp["ring-boxes"].prices[nId] === 12);
+  // recalculate from the saved base, with the item sheet's printing / fitting charges
+  await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
+  const arya = page.locator('[data-testid="pr-item"]', { hasText: "Arya Ring(Beet)" }).first();
+  await arya.locator("input[type=checkbox]").check(); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-base"]', "5"); await page.waitForTimeout(200); // sheet: Arya Ring = 2 printings + 2 fittings at ₹80
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', ""); await page.fill('[data-testid="pr-wholesale"]', "1");
+  await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);
+  const whR0 = await ls("ujp_wholesale_v1");
+  check("setup: Arya Ring(Beet) has base 5 and a wrong wholesale of 1", whR0["ring-boxes:5"] && whR0["ring-boxes:5"].base === 5 && whR0["ring-boxes:5"].price === 1, JSON.stringify(whR0["ring-boxes:5"]));
+  await page.locator('[data-testid="pr-recalc"]').click(); await page.waitForTimeout(200);
+  check("the recalculate plan counts the products with a saved base and sheet charges", /will get new retail and wholesale/.test(await page.locator('[data-testid="pr-recalc-plan"]').innerText()), await page.locator('[data-testid="pr-recalc-plan"]').innerText());
+  await page.locator('[data-testid="pr-recalc-confirm"]').click(); await page.waitForTimeout(400);
+  const whR1 = await ls("ujp_wholesale_v1"); const paR = await patches();
+  check("recalculated from the saved base 5: wholesale 9.5 and retail 12.15; the base is unchanged", whR1["ring-boxes:5"].price === 9.5 && whR1["ring-boxes:5"].base === 5 && paR["ring-boxes"].prices["5"] === 12.15, JSON.stringify([whR1["ring-boxes:5"], paR["ring-boxes"] && paR["ring-boxes"].prices["5"]]));
+  check("a product with no counts in the sheet (Crystal Round Box) was left alone", whR1[nKey].price === whR0[nKey].price, JSON.stringify([whR0[nKey], whR1[nKey]]));
   // dispatch: retail by default, wholesale on request
   const oId = nId === "1" ? "2" : "1";
   await page.evaluate(([a, b]) => { const mk = (id, shop, k) => ({ id, status: "approved", createdAt: new Date().toISOString(), shopName: shop, location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: `ring-boxes:${k}`, folderId: "ring-boxes", photoId: k, caption: "Item " + k, pieces: 150 }], reservedLines: [{ key: `ring-boxes:${k}`, pieces: 150 }] }); localStorage.setItem("ujp_orders", JSON.stringify([mk("wha", "Shop Priced", a), mk("whb", "Shop Unpriced", b)])); }, [nId, oId]);

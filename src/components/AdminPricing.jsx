@@ -87,6 +87,15 @@ export default function AdminPricing() {
     setWholesale(fmt(result.wholesaleRounded, result.wholesale));
   }, [base, formula, roundIt]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // the printing / fitting counts of the ticked products changed (e.g. counts typed): refresh the preview
+  const countsKey = sharedCounts ? [sharedCounts.print, sharedCounts.fit, sharedCounts.printRate, sharedCounts.fittingRate].join("/") : "";
+  useEffect(() => {
+    if (manualPrices || String(base).trim() === "" || !result.ok) return;
+    const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
+    setRetail(fmt(result.retailRounded, result.retail));
+    setWholesale(fmt(result.wholesaleRounded, result.wholesale));
+  }, [countsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
 
   function changeFolder(id) {
     setFolderId(id);
@@ -153,6 +162,36 @@ export default function AdminPricing() {
   const baseNum = baseText === "" ? null : parsePrice(baseText);
   const addFit = baseText !== "" && !manualPrices; // base typed: per-item calculation
   const wholesaleAboveRetail = retailNum !== null && wholesaleNum !== null && wholesaleNum > retailNum;
+
+  // ---- recalculate retail and wholesale of the SHOWN products from their already saved base ----
+  const [recalc, setRecalc] = useState(null); // { plan, noBase, noCounts }
+  function prepareRecalc() {
+    const plan = [];
+    const noBase = [];
+    const noCounts = [];
+    for (const r of rows) {
+      const b = baseOf(r.folderId, r.photo.id);
+      if (!(b > 0)) { noBase.push(r.photo.caption); continue; }
+      const f = formulaWithCounts(formula, r.photo.caption, r.folderId);
+      if (!f) { noCounts.push(r.photo.caption); continue; }
+      const c = computePrices({ ...f, cost: b });
+      if (c.ok) plan.push({ r, b, c });
+    }
+    setRecalc({ plan, noBase, noCounts });
+    setMessage(null);
+  }
+  async function confirmRecalc() {
+    if (!recalc || busy) return;
+    setBusy(true);
+    try {
+      recalc.plan.forEach((x) => updatePrice(x.r.folderId, x.r.photo.id, x.c.retailRounded));
+      const res = await setWholesaleMany(recalc.plan.map((x) => ({ folderId: x.r.folderId, photoId: x.r.photo.id, price: x.c.wholesaleRounded })));
+      setMessage(res && res.ok ? { type: "ok", text: t("pr_recalcDone", { n: recalc.plan.length }) } : { type: "error", text: t("pr_errSave") });
+      setRecalc(null);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function apply(e) {
     e.preventDefault();
@@ -334,6 +373,25 @@ export default function AdminPricing() {
               {message.text}
             </p>
           )}
+          <div className="pr-recalc" data-testid="pr-recalc-box">
+            {!recalc ? (
+              <button type="button" className="btn btn-ghost" onClick={prepareRecalc} data-testid="pr-recalc">
+                {t("pr_recalc")}
+              </button>
+            ) : (
+              <div className="pr-hint" data-testid="pr-recalc-plan">
+                <p>{t("pr_recalcPlan", { n: recalc.plan.length })}</p>
+                {recalc.noBase.length > 0 && <p>{t("pr_recalcNoBase", { n: recalc.noBase.length })}</p>}
+                {recalc.noCounts.length > 0 && <p>{t("pr_recalcNoCounts", { n: recalc.noCounts.length, names: recalc.noCounts.slice(0, 6).join(", ") })}</p>}
+                <button type="button" className="btn btn-solid" disabled={busy || recalc.plan.length === 0} onClick={confirmRecalc} data-testid="pr-recalc-confirm">
+                  {t("pr_recalcConfirm", { n: recalc.plan.length })}
+                </button>{" "}
+                <button type="button" className="btn btn-ghost" onClick={() => setRecalc(null)}>
+                  {t("cancel")}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="pr-actions">
             <span className="pr-count">{t("pr_selected", { n: picked.length })}</span>
             <button type="button" className="btn btn-ghost" onClick={clearSelection} data-testid="pr-clear">

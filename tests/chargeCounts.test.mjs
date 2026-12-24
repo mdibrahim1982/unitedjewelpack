@@ -36,3 +36,10 @@ test("zip / surukku: 1 printing at ₹5 + 1 fitting at ₹0 = ₹5 per set; the 
   assert.equal(printFitPerPiece(f, chargeCountsFor("Anything", "zip-calcutta")), 0.0347); // 5 ÷ 144
   assert.equal(printFitPerPiece(f, chargeCountsFor("N. Inox 1X4 Red", "set-boxes")), 4.4444); // 640 ÷ 144
 });
+
+test("the admin's sheet decides by product name; a blank row means the counts must be typed", () => {
+  assert.deepEqual(c("Arya Ring(Beet)", "ring-boxes"), { print: 2, printRate: 80, fit: 2, fittingRate: 80 });
+  assert.deepEqual(c("Open Type Ring", "ring-boxes"), { print: 1, printRate: 80, fit: 0, fittingRate: 0 });
+  assert.deepEqual(c("12X6 Napa Zip", "zip-calcutta"), { print: 1, printRate: 5, fit: 0, fittingRate: 0 });
+  assert.equal(c("Crystal Round Box", "ring-boxes"), null); // blank in the sheet: even the ring folder rule is not used
+});

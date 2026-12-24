@@ -209,7 +209,8 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]").check();
-  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
+  const counts22 = async () => { if (await page.locator('[data-testid="pr-printcount"]').count()) { await page.fill('[data-testid="pr-printcount"]', "2"); await page.fill('[data-testid="pr-fitcount"]', "2"); } await page.waitForTimeout(150); }; // the sheet leaves some products blank: type 2 + 2
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150); await counts22();
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(700);
   check("retail price (from the base price) is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 10, JSON.stringify(await doc("inventory/ring-boxes:1")));
   const whDoc = await doc("wholesalePrices/ring-boxes:1");

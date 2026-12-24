@@ -1,7 +1,9 @@
 // How many printings and fittings each kind of product needs. They feed the price formula:
 //   printing & fitting charge per set = printing count × ₹ + fitting count × ₹
 // The kind is worked out from the item's NAME first (1x2, 1x4, No.1), otherwise from its FOLDER.
-// Products that match nothing keep the formula box's own counts.
+// Products that match nothing have no counts: the admin types them.
+import { ITEM_CHARGES } from "./itemCharges.js";
+const squash = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
 // [pattern, printing count, fitting count] — the first match wins
@@ -36,6 +38,13 @@ export const RATE_OVERRIDES = {
 
 // folderSlug may be a backup folder ("backup-ring-boxes"). → { print, fit } or null
 export function chargeCountsFor(name, folderSlug) {
+  // 1) the admin's sheet, by product name (a blank row there = counts must be typed)
+  const k = squash(name);
+  if (Object.prototype.hasOwnProperty.call(ITEM_CHARGES, k)) {
+    const r = ITEM_CHARGES[k];
+    return r ? { print: r[0], printRate: r[1], fit: r[2], fittingRate: r[3] } : null;
+  }
+  // 2) products not in the sheet (new ones): by words in the name, then by folder
   const n = plain(name);
   for (const [re, print, fit] of NAME_COUNTS) if (re.test(n)) return { print, fit };
   const slug = String(folderSlug || "").replace(/^backup-/, "");
