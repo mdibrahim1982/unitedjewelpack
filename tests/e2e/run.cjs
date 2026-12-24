@@ -476,7 +476,7 @@ const check = (name, ok, extra = "") => {
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   check("the folder's backup product is in the same list (no separate Backup choice or label)", (await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).count()) === 1 && (await page.locator(".pr-badge").count()) === 0 && !/backup/i.test(await page.locator('[data-testid="admin-pricing"] form').innerText()));
   // base price → both prices are worked out
-  const counts22 = async () => { if (await page.locator('[data-testid="pr-printcount"]').count()) { await page.fill('[data-testid="pr-printcount"]', "2"); await page.fill('[data-testid="pr-fitcount"]', "2"); } await page.waitForTimeout(150); }; // the sheet leaves some products blank: type 2 + 2
+  const counts22 = async () => { for (const el of await page.locator('[data-testid="pr-printcount"]').all()) await el.fill("2"); for (const el of await page.locator('[data-testid="pr-fitcount"]').all()) await el.fill("2"); await page.waitForTimeout(150); }; // products with no saved charges: type 2 + 2
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150); await counts22();
   check("typing only the base price 3.75 fills retail ₹10 and wholesale ₹7.80 (rounded up to 5 paise)", (await page.inputValue('[data-testid="pr-retail"]')) === "10" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "7.8");
   await page.locator(".pr-calc summary").evaluate((e) => e.click());
@@ -791,6 +791,8 @@ const check = (name, ok, extra = "") => {
   check("a rate above ₹20 is read as per GR (540 → ₹3.75 per piece), below as per piece", /per GR/.test(await pbl("pb-basis").first().innerText()) && /3\.75/.test(await pbl("pb-basis").first().innerText()) && /per piece: ₹3\.5/.test(await pbl("pb-basis").nth(1).innerText()));
   check("an item that is not in the inventory offers to be added as a new item", (await pbl("pb-make-new").count()) === 1 && await pbl("pb-apply").isDisabled());
   await pbl("pb-make-new").click(); await page.waitForTimeout(100);
+  check("a new item with no saved printing & fitting charges asks for its two counts and cannot be applied yet", (await pbl("pb-counts").count()) === 1 && await pbl("pb-apply").isDisabled());
+  await pbl("pb-printcount").fill("2"); await pbl("pb-fitcount").fill("2"); await page.waitForTimeout(150);
   check("…and shows its name, folder and the prices it will get", /Brand New Ring Box/.test(await pbl("pb-new").innerText()) && /retail/.test(await pbl("pb-new").innerText()) && await pbl("pb-apply").isEnabled());
   await pbl("pb-apply").click(); await page.waitForTimeout(150); await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(600);
   const pAfter = await patches();
@@ -861,6 +863,8 @@ const check = (name, ok, extra = "") => {
   check("pasting the 17 split-up lines creates 17 rows", (await pbl("pb-row").count()) === 17 && (await pbl("pb-name").first().inputValue()) === "N. Inox 1X4 Red" && (await pbl("pb-qty").first().inputValue()) === "3" && (await pbl("pb-rate").first().inputValue()) === "11.5" && (await pbl("pb-amount").first().inputValue()) === "4968");
   check("nothing is applied until the items are matched", await pbl("pb-apply").isDisabled() && (await pbl("pb-make-all-new").count()) === 1);
   await pbl("pb-make-all-new").click(); await page.waitForTimeout(150);
+  // the fitting lines are not in the item sheet: type their counts (1 + 0); the other items come from the sheet
+  for (const el of await pbl("pb-printcount").all()) await el.fill("1"); for (const el of await pbl("pb-fitcount").all()) await el.fill("0"); await page.waitForTimeout(200);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbl("pb-new").count()) === 17 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());
   const folderOpts = await pbl("pb-rowfolder").first().locator("option").evaluateAll((o) => o.map((x) => x.value));
   check("the folder beside each new item is worked out from its name (N. Inox 1X4 Red → Set Boxes)", (await pbl("pb-rowfolder").first().inputValue()) === "set-boxes");

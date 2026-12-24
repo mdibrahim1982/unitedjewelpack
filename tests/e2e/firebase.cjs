@@ -209,7 +209,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]").check();
-  const counts22 = async () => { if (await page.locator('[data-testid="pr-printcount"]').count()) { await page.fill('[data-testid="pr-printcount"]', "2"); await page.fill('[data-testid="pr-fitcount"]', "2"); } await page.waitForTimeout(150); }; // the sheet leaves some products blank: type 2 + 2
+  const counts22 = async () => { for (const el of await page.locator('[data-testid="pr-printcount"]').all()) await el.fill("2"); for (const el of await page.locator('[data-testid="pr-fitcount"]').all()) await el.fill("2"); await page.waitForTimeout(150); }; // products with no saved charges: type 2 + 2
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150); await counts22();
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(700);
   check("retail price (from the base price) is written to the product's inventory document", (await doc("inventory/ring-boxes:1")).price === 10, JSON.stringify(await doc("inventory/ring-boxes:1")));
@@ -365,6 +365,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await pbf("pb-name").first().fill("Brand New Box");
   await pbf("pb-qty").first().fill("1"); await pbf("pb-rate").first().fill("540"); await pbf("pb-amount").first().fill("540");
   await pbf("pb-make-new").click(); await page.waitForTimeout(100);
+  await pbf("pb-printcount").fill("2"); await pbf("pb-fitcount").fill("2"); await page.waitForTimeout(150); // not in the sheet: type its counts
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(900);
   const all = await dump();
@@ -380,6 +381,8 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("pasting the 17 split-up lines creates 17 rows", (await pbf("pb-row").count()) === 17 && (await pbf("pb-name").first().inputValue()) === "N. Inox 1X4 Red" && (await pbf("pb-qty").first().inputValue()) === "3" && (await pbf("pb-rate").first().inputValue()) === "11.5" && (await pbf("pb-amount").first().inputValue()) === "4968");
   check("nothing is applied until the items are matched", await pbf("pb-apply").isDisabled() && (await pbf("pb-make-all-new").count()) === 1);
   await pbf("pb-make-all-new").click(); await page.waitForTimeout(150);
+  // the fitting lines are not in the item sheet: type their counts (1 + 0); the other items come from the sheet
+  for (const el of await pbf("pb-printcount").all()) await el.fill("1"); for (const el of await pbf("pb-fitcount").all()) await el.fill("0"); await page.waitForTimeout(200);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 17 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.locator(".pb-ok", { hasText: "Done" }).first().waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);

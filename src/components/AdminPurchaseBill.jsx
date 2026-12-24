@@ -540,7 +540,7 @@ export default function AdminPurchaseBill() {
                 )}
                 {isNew && !chargeCountsFor(row.name, newFolder) && (
                   <div className="pb-match pb-rowfolder" data-testid="pb-counts">
-                    <span>{t("pb_countsAsk")}</span>
+                    <span>{t("pb_countsAsk")} {t("pr_noChargesRates", { p: formula.printRate, f: formula.fittingRate })}</span>
                     <input className="field-input" inputMode="numeric" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
                     <input className="field-input" inputMode="numeric" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
                   </div>

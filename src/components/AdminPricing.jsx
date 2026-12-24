@@ -240,6 +240,7 @@ export default function AdminPricing() {
       return setMessage({ type: "error", text: t("pr_errPrice") });
     }
     if (picked.length === 0) return setMessage({ type: "error", text: t("pr_errNone") });
+    setRecalc(null);
     setBusy(true);
     try {
       if (addFit) {
@@ -434,7 +435,7 @@ export default function AdminPricing() {
           </div>
           {addFit && picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 12).map((r) => (
             <div className="pr-hint" key={keyOf(r)} data-testid="pr-counts-row">
-              <span>{r.photo.caption}: </span>
+              <span>{r.photo.caption}: {t("pr_noChargesAsk", { p: formula.printRate, f: formula.fittingRate })} </span>
               <input className="field-input" inputMode="numeric" placeholder={t("pr_printCount")} value={typed[keyOf(r)]?.p ?? ""} data-testid="pr-printcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], p: e.target.value } })} />
               <input className="field-input" inputMode="numeric" placeholder={t("pr_fitCount")} value={typed[keyOf(r)]?.f ?? ""} data-testid="pr-fitcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], f: e.target.value } })} />
             </div>

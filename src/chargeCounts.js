@@ -1,7 +1,7 @@
-// How many printings and fittings each kind of product needs. They feed the price formula:
-//   printing & fitting charge per set = printing count × ₹ + fitting count × ₹
-// The kind is worked out from the item's NAME first (1x2, 1x4, No.1), otherwise from its FOLDER.
-// Products that match nothing have no counts: the admin types them.
+// Printing and fitting quantity and ₹ each of every product. They feed the price formula:
+//   printing & fitting charge per set = printing quantity × ₹ + fitting quantity × ₹
+// Found by the product's NAME in the admin's saved charges, then in the built-in sheet (itemCharges.js).
+// A product in neither has no charges: its counts must be typed (or saved in the editor).
 import { ITEM_CHARGES } from "./itemCharges.js";
 export const chargeKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 const squash = chargeKey;
@@ -12,39 +12,7 @@ let overrides = {};
 export function setChargeOverrides(map) {
   overrides = map && typeof map === "object" ? map : {};
 }
-const plain = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-
-// [pattern, printing count, fitting count] — the first match wins
-export const NAME_COUNTS = [
-  [/\b1 ?x ?2\b/, 2, 2],
-  [/\b1 ?x ?4\b/, 4, 4],
-  [/\bno ?1\b/, 1, 1],
-];
-
-// folder slug → [printing count, fitting count]
-export const FOLDER_COUNTS = {
-  "ring-boxes": [2, 2],
-  "kammal-boxes": [2, 2],
-  "bangle-boxes": [2, 2],
-  "jimiki-boxes": [2, 2],
-  "chain-boxes": [2, 2],
-  "mini-round-boxes": [1, 1],
-  "coin-boxes": [1, 1],
-  "no-5-boxes": [1, 1],
-  // 1 printing at ₹5 and 1 fitting at ₹0 (rates in RATE_OVERRIDES)
-  "zip-calcutta": [1, 1],
-  "choker-boxes": [1, 1],
-  "surukku-pouches": [1, 1],
-};
-
-// folders whose printing / fitting ₹ each differ from the formula box's rates
-export const RATE_OVERRIDES = {
-  "zip-calcutta": { printRate: 5, fittingRate: 0 },
-  "choker-boxes": { printRate: 5, fittingRate: 0 },
-  "surukku-pouches": { printRate: 5, fittingRate: 0 },
-};
-
-// folderSlug may be a backup folder ("backup-ring-boxes"). → { print, fit } or null
+// folderSlug is not used any more (kept so callers need no change). → { print, printRate, fit, fittingRate } or null
 export function chargeCountsFor(name, folderSlug) {
   // 1) the admin's saved charges, then the built-in sheet, by product name (a blank row = counts must be typed)
   const k = squash(name);
@@ -53,12 +21,9 @@ export function chargeCountsFor(name, folderSlug) {
     const r = has(overrides) ? overrides[k] : ITEM_CHARGES[k];
     return r ? { print: r[0], printRate: r[1], fit: r[2], fittingRate: r[3] } : null;
   }
-  // 2) products not in the sheet (new ones): by words in the name, then by folder
-  const n = plain(name);
-  for (const [re, print, fit] of NAME_COUNTS) if (re.test(n)) return { print, fit };
-  const slug = String(folderSlug || "").replace(/^backup-/, "");
-  const f = FOLDER_COUNTS[slug];
-  return f ? { print: f[0], fit: f[1], ...(RATE_OVERRIDES[slug] || {}) } : null;
+  // 2) a product that is in neither has NO charges: it is never guessed from its name or folder.
+  //    The admin types its counts, or saves its charges in the "Printing & fitting charges per item" editor.
+  return null;
 }
 
 // Counts typed by the admin for an item that matches nothing: both must be filled (0 or more).
