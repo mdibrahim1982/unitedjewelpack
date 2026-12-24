@@ -581,6 +581,7 @@ const check = (name, ok, extra = "") => {
   await chRow.locator('[data-testid="pr-ch-pq"]').fill("1"); await chRow.locator('[data-testid="pr-ch-pr"]').fill("5");
   await chRow.locator('[data-testid="pr-ch-fq"]').fill("0"); await chRow.locator('[data-testid="pr-ch-fr"]').fill("0");
   await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(250);
+  check("a green tick \"Saved\" appears next to that item's Save button", (await chRow.locator('[data-testid="pr-ch-ok"]').count()) === 1 && /Saved/.test(await chRow.locator('[data-testid="pr-ch-ok"]').innerText()));
   check("saving the charges keeps them in this browser", JSON.stringify((await ls("ujp_item_charges_v1")).aryaringbeet) === JSON.stringify({ name: "Arya Ring(Beet)", pq: 1, pr: 5, fq: 0, fr: 0 }), JSON.stringify(await ls("ujp_item_charges_v1")));
   await page.locator('[data-testid="pr-item"]', { hasText: "Arya Ring(Beet)" }).first().locator("input[type=checkbox]").check(); await page.waitForTimeout(150);
   await page.fill('[data-testid="pr-base"]', "5.0"); await page.waitForTimeout(200);

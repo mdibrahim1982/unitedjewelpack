@@ -169,6 +169,7 @@ export default function AdminPricing() {
   const [chEdit, setChEdit] = useState({}); // key → { pq, pr, fq, fr } typed but not saved yet
   const [chMore, setChMore] = useState(false);
   const [chMsg, setChMsg] = useState(null);
+  const [chDone, setChDone] = useState({}); // key → "ok" | "error": shown next to that item's Save button
   const chItems = (() => {
     const seen = new Set();
     const out = [];
@@ -187,9 +188,14 @@ export default function AdminPricing() {
     const f = (v) => (v === undefined || v === null ? "" : String(v));
     return c ? { pq: f(c.print), pr: f(c.printRate ?? formula.printRate), fq: f(c.fit), fr: f(c.fittingRate ?? formula.fittingRate) } : { pq: "", pr: "", fq: "", fr: "" };
   };
-  const chSet = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v } }));
+  const chSet = (r, field, v) => {
+    setChDone((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
+    chSetValue(r, field, v);
+  };
+  const chSetValue = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v } }));
   async function chSave(r) {
     const res = await saveCharges(r.photo.caption, chValues(r));
+    setChDone((m) => ({ ...m, [chargeKey(r.photo.caption)]: res.ok ? "ok" : "error" }));
     if (res.ok) {
       setChEdit((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
       setChMsg({ type: "ok", text: t("pr_chSaved", { name: r.photo.caption }) });
@@ -197,6 +203,7 @@ export default function AdminPricing() {
   }
   async function chReset(r) {
     const res = await resetCharges(r.photo.caption);
+    setChDone((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
     setChEdit((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
     setChMsg(res.ok ? { type: "ok", text: t("pr_chResetDone", { name: r.photo.caption }) } : { type: "error", text: t("pr_errSave") });
   }
@@ -218,6 +225,8 @@ export default function AdminPricing() {
     setRecalc({ plan, noBase, noCounts });
     setMessage(null);
   }
+  // the plan belongs to the list it was made from: a new folder or search makes it out of date
+  useEffect(() => { setRecalc(null); }, [folderId, search]);
   async function confirmRecalc() {
     if (!recalc || busy) return;
     setBusy(true);
@@ -361,6 +370,8 @@ export default function AdminPricing() {
                 </div>
                 <div className="pr-ch-btns">
                   <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-ch-save">{t("pr_chSave")}</button>
+                  {chDone[k] === "ok" && <span className="pr-ch-ok" role="status" data-testid="pr-ch-ok">✓ {t("pr_chSavedShort")}</span>}
+                  {chDone[k] === "error" && <span className="pr-warn" role="status" data-testid="pr-ch-fail">✗ {t("pr_errSave")}</span>}
                   {savedCharges[k] && <button type="button" className="btn btn-ghost btn-sm" onClick={() => chReset(r)} data-testid="pr-ch-reset">{t("pr_chReset")}</button>}
                 </div>
               </div>

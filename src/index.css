@@ -1579,3 +1579,5 @@ header.site.banner::after{ display:none; }
 .inv-filters{ display:flex; gap:10px; flex-wrap:wrap; margin:8px 0; } .inv-filters .pb-field{ flex:1; min-width:150px; }
 .pr-ch-row{ border-top:1px solid #eee; padding:8px 0; }
 .pr-ch-btns{ display:flex; gap:8px; flex-wrap:wrap; }
+.pr-ch-btns{ align-items:center; }
+.pr-ch-ok{ color:#15803d; font-weight:700; }

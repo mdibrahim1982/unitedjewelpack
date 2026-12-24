@@ -225,6 +225,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("a product left blank in the sheet (Crystal Round Box) shows empty charge boxes", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "");
   for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"], ["fr", "40"]]) await chRow.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
   await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(700);
+  check("a green tick \"Saved\" appears next to the Save button", (await chRow.locator('[data-testid="pr-ch-ok"]').count()) === 1);
   const chDoc = await doc("itemCharges/crystalroundbox");
   check("saving writes itemCharges/<name key> with the four numbers", chDoc && chDoc.name === "Crystal Round Box" && chDoc.pq === 3 && chDoc.pr === 80 && chDoc.fq === 2 && chDoc.fr === 40, JSON.stringify(chDoc));
   await page.reload(); await page.waitForTimeout(700);
