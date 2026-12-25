@@ -194,6 +194,11 @@ export default function AdminPricing() {
       setChMsg({ type: "ok", text: t("pr_chSaved", { name: r.photo.caption }) });
     } else setChMsg({ type: "error", text: res.code === "invalid" ? t("pr_chInvalid") : t("pr_errSave") });
   }
+  function chCancel(r) { // drop what was typed, close the form of an item that already has charges
+    const k = chargeKey(r.photo.caption);
+    const drop = (m) => { const n = { ...m }; delete n[k]; return n; };
+    setChEdit(drop); setChDone(drop); setChOpen(drop);
+  }
   async function chReset(r) {
     const res = await resetCharges(r.photo.caption);
     setChDone((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
@@ -462,6 +467,7 @@ export default function AdminPricing() {
                       </div>
                       <div className="pr-ch-btns">
                         <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-in-save">{t("pr_chSave")}</button>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => chCancel(r)} data-testid="pr-in-cancel">{t("cancel")}</button>
                         {chDone[k] === "ok" && <span className="pr-ch-ok" role="status" data-testid="pr-in-ok">✓ {t("pr_chSavedShort")}</span>}
                         {chDone[k] === "error" && <span className="pr-warn" role="status">✗ {t("pr_errSave")}</span>}
                         {savedCharges[k] && <button type="button" className="btn btn-ghost btn-sm" onClick={() => chReset(r)} data-testid="pr-in-reset">{t("pr_chReset")}</button>}

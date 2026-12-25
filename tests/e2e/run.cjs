@@ -621,6 +621,10 @@ const check = (name, ok, extra = "") => {
   await page.fill('[data-testid="pr-base"]', "5.0"); await page.waitForTimeout(200);
   // base 5: 720 × 1.07 = 770.4 + 5 = 775.4 → retail ×1.6 ÷ 144 = 8.616 → 8.65, wholesale ×1.25 ÷ 144 = 6.73 → 6.75
   check("the edited charges (1 printing at ₹5, no fitting) are used: retail 8.65, wholesale 6.75", (await page.inputValue('[data-testid="pr-retail"]')) === "8.65" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "6.75", (await page.inputValue('[data-testid="pr-retail"]')) + "/" + (await page.inputValue('[data-testid="pr-wholesale"]')));
+  // Cancel: typed-but-unsaved values are dropped and the form of an item with charges closes
+  await page.locator('[data-testid="pr-in-pq"]').fill("9"); await page.locator('[data-testid="pr-in-cancel"]').click(); await page.waitForTimeout(150);
+  check("Cancel closes the form without saving the typed number", (await page.locator('[data-testid="pr-in-pq"]').count()) === 0 && /printing 1, fitting 0/.test(await page.locator('[data-testid="pr-inline-have"]').innerText()), await page.locator('[data-testid="pr-inline-have"]').innerText());
+  await page.locator('[data-testid="pr-in-change"]').click(); await page.waitForTimeout(100);
   await chRow.locator('[data-testid="pr-in-reset"]').click(); await page.waitForTimeout(250);
   check("reset goes back to the built-in list (2, 80, 2, 80) and removes the saved copy", (await chRow.locator('[data-testid="pr-in-pq"]').inputValue()) === "2" && !(await ls("ujp_item_charges_v1")).aryaringbeet);
   await page.locator('[data-testid="pr-clear"]').click(); await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
