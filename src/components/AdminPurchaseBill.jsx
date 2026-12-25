@@ -141,7 +141,12 @@ export default function AdminPurchaseBill({ onClose }) {
   // "Inox 1X4 red" → "N. Inox 1X4 Red" when exactly one catalogue item has the same words
   function fullName(name) {
     const m = matchProduct(name, products);
-    return m.status === "likely" ? m.product.name : name;
+    if (m.status !== "likely") return name;
+    // only when what was typed is a shortened form of the catalogue name ("Inox 1x4 red" → "N. Inox 1X4 Red");
+    // never when the typed name is LONGER than a catalogue item ("Arya Kamal Red" must not turn into "Arya Kamal")
+    const typed = normName(name).split(" ");
+    const full = normName(m.product.name).split(" ");
+    return typed.every((t) => full.includes(t)) ? m.product.name : name;
   }
 
   // text = the pasted split-up bill: optional "Bill No:/Date:/Total:" lines + one item per line

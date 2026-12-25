@@ -820,6 +820,9 @@ const check = (name, ok, extra = "") => {
   check("a line whose name was cleared still offers the product list", (await pbl("pb-pick").count()) >= 1);
   await pbl("pb-pick").first().selectOption("ring-boxes:2"); await page.waitForTimeout(100);
   check("picking from the list fills the empty name and matches the line", (await pbl("pb-name").first().inputValue()) !== "" && (await pbl("pb-change").first().inputValue()) === "ring-boxes:2");
+  await pbl("pb-name").first().fill("Magenta Diamond Box Red"); await pbl("pb-name").first().blur(); await page.waitForTimeout(150);
+  check("a longer name than a catalogue item keeps its full name (Magenta Diamond Box Red is not cut to Magenta Diamond Box)", (await pbl("pb-name").first().inputValue()) === "Magenta Diamond Box Red", await pbl("pb-name").first().inputValue());
+  await pbl("pb-pick").first().selectOption("ring-boxes:2"); await page.waitForTimeout(100);
   await pbl("pb-change").selectOption("ring-boxes:1"); await page.waitForTimeout(100);
   check("a matched line can be switched to another product afterwards", /Crystal Round Box/.test(await pbl("pb-match").first().innerText()) || (await pbl("pb-change").inputValue()) === "ring-boxes:1", await pbl("pb-match").first().innerText());
   await pbl("pb-change").selectOption("ring-boxes:2"); await page.waitForTimeout(100);
