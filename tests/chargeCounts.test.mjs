@@ -17,15 +17,15 @@ test("a blank row in the sheet, or a product that is not in it, has NO charges (
   assert.equal(c("Anything 1x4 New", "set-boxes"), null);
   assert.equal(c("Anything", "zip-calcutta"), null);
 });
-test("typed counts need both numbers, 0 or more", () => {
-  assert.equal(typedCounts("2", ""), null);
-  assert.equal(typedCounts("-1", "1"), null);
-  assert.deepEqual(typedCounts("1", "0"), { print: 1, fit: 0 });
+test("typed charges need all four numbers, 0 or more", () => {
+  assert.equal(typedCounts("2", "80", "", "80"), null);
+  assert.equal(typedCounts("-1", "80", "1", "80"), null);
+  assert.deepEqual(typedCounts("1", "80", "0", "0"), { print: 1, printRate: 80, fit: 0, fittingRate: 0 });
 });
-test("an item with no charges has NO price until counts are typed; the typed counts use the formula's ₹ each", () => {
-  const f = { printQty: 4, fittingQty: 0, printRate: 80, fittingRate: 0 };
+test("an item with no charges has NO price until charges are typed; typed charges carry their own ₹ each", () => {
+  const f = { pcsPerSet: 144 };
   assert.equal(formulaWithCounts(f, "Aiswarya Big Ring(G.T)", "ring-boxes"), null);
-  assert.deepEqual(formulaWithCounts(f, "Aiswarya Big Ring(G.T)", "ring-boxes", typedCounts("1", "0")), { ...f, printQty: 1, fittingQty: 0 });
+  assert.deepEqual(formulaWithCounts(f, "Aiswarya Big Ring(G.T)", "ring-boxes", typedCounts("1", "80", "0", "0")), { pcsPerSet: 144, printQty: 1, printRate: 80, fittingQty: 0, fittingRate: 0 });
 });
 test("printing and fitting per piece", () => {
   const f = { pcsPerSet: 144, printRate: 80, fittingRate: 80 };

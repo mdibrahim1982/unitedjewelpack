@@ -92,6 +92,7 @@ export function ItemChargesProvider({ children }) {
     if (!c) return { ok: false, code: "invalid" };
     const key = chargeKey(name);
     if (!key) return { ok: false, code: "invalid" };
+    const before = saved;
     const next = { ...saved, [key]: c };
     setSaved(next);
     if (!USE_REMOTE) {
@@ -103,6 +104,7 @@ export function ItemChargesProvider({ children }) {
       await store.set(`itemCharges/${key}`, { ...c, updatedAt: store.serverTime() });
       return { ok: true };
     } catch (e) {
+      setSaved(before); // it was NOT saved on the server: do not keep showing it as saved
       setError((e && e.code) || "error");
       return { ok: false, code: (e && e.code) || "error" };
     }
@@ -112,6 +114,7 @@ export function ItemChargesProvider({ children }) {
   async function resetCharges(name) {
     if (!isAdmin) return { ok: false, code: "not_admin" };
     const key = chargeKey(name);
+    const before = saved;
     const next = { ...saved };
     delete next[key];
     setSaved(next);
@@ -126,6 +129,7 @@ export function ItemChargesProvider({ children }) {
       });
       return { ok: true };
     } catch (e) {
+      setSaved(before);
       setError((e && e.code) || "error");
       return { ok: false, code: (e && e.code) || "error" };
     }

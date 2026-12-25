@@ -35,7 +35,7 @@ export default function AdminPurchaseBill() {
   const [alsoItems, setAlsoItems] = useState(true); // when deleting a bill: also move the items it created to Backup // an applied bill the admin is about to delete
   const [madeItems, setMadeItems] = useState([]); // items created by the last bill, so photos can be added
   const { baseOf, setWholesaleMany } = useWholesale();
-  useItemCharges(); // re-renders this page when the saved charges change
+  const { saveCharges } = useItemCharges(); // also re-renders this page when the saved charges change
 
   const [billDate, setBillDate] = useState(todayStr());
   const [billNo, setBillNo] = useState("");
@@ -50,7 +50,7 @@ export default function AdminPurchaseBill() {
   const [fitting, setFitting] = useState(readFittingTable);
   const changeFitting = (next) => { setFitting(next); saveFittingTable(next); };
   const nextId = useRef(1);
-  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", printCount: "", fitCount: "", fromOcr: false, ...r });
+  const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", printCount: "", printRate: "", fitCount: "", fitRate: "", fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
   const [pasteText, setPasteText] = useState("");
   const [file, setFile] = useState(null); // { url, type, name }
@@ -252,7 +252,7 @@ export default function AdminPurchaseBill() {
   const baseFull = (row, name, folder) => {
     const cost = baseWithFitting(ratePerPiece(row.rate), name, effFitting);
     if (cost === null) return null;
-    const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.fitCount);
+    const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.printRate, row.fitCount, row.fitRate);
     if (!counts) return { cost, base: cost, counts: null };
     return { cost, counts, base: cost };
   };
@@ -282,7 +282,7 @@ export default function AdminPurchaseBill() {
         : null,
     });
     const rowFolder = product ? product.folderId : newFolder;
-    const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.fitCount);
+    const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.printRate, r.fitCount, r.fitRate);
     return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
@@ -346,6 +346,11 @@ export default function AdminPurchaseBill() {
       return;
     }
     setBaseUndo({}); // the bill is final now: nothing left to cancel
+    // new items made from the bill: keep the printing & fitting charges typed for them, so they are not asked again
+    for (const a of filled) {
+      const tc = a.isNew ? typedCounts(a.row.printCount, a.row.printRate, a.row.fitCount, a.row.fitRate) : null;
+      if (tc && !chargeCountsFor(a.row.name, a.newFolder)) saveCharges(a.row.name, { pq: tc.print, pr: tc.printRate, fq: tc.fit, fr: tc.fittingRate });
+    }
     if (billFitting.length) changeFitting(mergeTables(billFitting, fitting)); // remember the charges for the next bill
     if (saveBase) {
       await setWholesaleMany(
@@ -540,9 +545,11 @@ export default function AdminPurchaseBill() {
                 )}
                 {isNew && !chargeCountsFor(row.name, newFolder) && (
                   <div className="pb-match pb-rowfolder" data-testid="pb-counts">
-                    <span>{t("pb_countsAsk")} {t("pr_noChargesRates", { p: formula.printRate, f: formula.fittingRate })}</span>
-                    <input className="field-input" inputMode="numeric" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
-                    <input className="field-input" inputMode="numeric" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
+                    <span>{t("pb_countsAsk")}</span>
+                    <input className="field-input" inputMode="decimal" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
+                    <input className="field-input" inputMode="decimal" placeholder={t("pb_printRate")} value={row.printRate} data-testid="pb-printrate" onChange={(e) => setRow(row.id, { printRate: e.target.value })} />
+                    <input className="field-input" inputMode="decimal" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
+                    <input className="field-input" inputMode="decimal" placeholder={t("pb_fitRate")} value={row.fitRate} data-testid="pb-fitrate" onChange={(e) => setRow(row.id, { fitRate: e.target.value })} />
                   </div>
                 )}
                 <div className="pb-match" data-testid="pb-match">

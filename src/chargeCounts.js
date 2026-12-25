@@ -26,10 +26,12 @@ export function chargeCountsFor(name, folderSlug) {
   return null;
 }
 
-// Counts typed by the admin for an item that matches nothing: both must be filled (0 or more).
-export function typedCounts(printText, fitText) {
+// Charges typed by the admin for an item that has none: all four must be filled (0 or more).
+export function typedCounts(printQty, printRate, fitQty, fitRate) {
   const ok = (v) => String(v ?? "").trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0;
-  return ok(printText) && ok(fitText) ? { print: Number(printText), fit: Number(fitText) } : null;
+  return ok(printQty) && ok(printRate) && ok(fitQty) && ok(fitRate)
+    ? { print: Number(printQty), printRate: Number(printRate), fit: Number(fitQty), fittingRate: Number(fitRate) }
+    : null;
 }
 
 // The formula with this item's own counts put in. Matched items use the table; an item that

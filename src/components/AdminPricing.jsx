@@ -4,7 +4,7 @@ import { usePhotoStore } from "../photoStore";
 import { usePricing, parsePrice, formatMoney } from "../pricingStore";
 import { useWholesale } from "../wholesaleStore";
 import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
-import { formulaWithCounts, chargeCountsFor, typedCounts, chargeKey } from "../chargeCounts";
+import { formulaWithCounts, chargeCountsFor, chargeKey } from "../chargeCounts";
 import { useItemCharges } from "../itemChargesStore";
 
 // One form to price many products at once. The admin types only the BASE (cost) price per
@@ -44,7 +44,6 @@ export default function AdminPricing() {
   const [base, setBase] = useState("");
   const [formula, setFormula] = useState(readFormula);
   const roundIt = true; // prices always go UP to the next 5 paise
-  const [typed, setTyped] = useState({}); // item key → { p, f } counts typed for items not in the printing/fitting list
   // true once retail / wholesale were typed or filled from a saved product: they are then applied as they are.
   // Otherwise (a base was typed) each ticked item gets its OWN retail and wholesale from the formula.
   const [manualPrices, setManualPrices] = useState(false);
@@ -68,22 +67,26 @@ export default function AdminPricing() {
   const picked = rows.filter((r) => selected[keyOf(r)]);
   // the counts of the ticked items, when they all share the same ones (list or typed)
   const sharedCounts = (() => {
-    const all = picked.map((r) => chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
+    const all = picked.map((r) => chargeCountsFor(r.photo.caption, r.folderId));
     if (all.length === 0 || all.some((c) => !c)) return null;
     return all.every((c) => c.print === all[0].print && c.fit === all[0].fit && c.printRate === all[0].printRate && c.fittingRate === all[0].fittingRate) ? all[0] : null;
   })();
   // Retail and wholesale come from the base (rate + velvet) by the formula, with the printing and fitting
   // counts of the ticked items when they all share the same ones.
   const result = useMemo(() => {
-    const f = sharedCounts ? formulaWithCounts(formula, "", "", sharedCounts) : formula;
-    return computePrices({ ...f, cost: base });
+    if (!sharedCounts) return { ok: false, code: "charges" }; // no (or different) printing & fitting charges for the ticked items
+    return computePrices({ ...formulaWithCounts(formula, "", "", sharedCounts), cost: base });
   }, [formula, base, sharedCounts && sharedCounts.print, sharedCounts && sharedCounts.fit, sharedCounts && sharedCounts.printRate]);
 
   // whenever the base price (or the formula) changes, the two price boxes are filled in
   useEffect(() => {
     if (skipCalc.current !== null && skipCalc.current === base) { skipCalc.current = null; return; }
     skipCalc.current = null;
-    if (!result.ok) return;
+    if (!result.ok) {
+      // a base is typed but there is no price to show (no / different charges for the ticked products): do not leave old figures there
+      if (String(base).trim() !== "") { setRetail(""); setWholesale(""); }
+      return;
+    }
     const fmt = (rounded, exact) => String(roundIt ? rounded : Math.round(exact * 100) / 100);
     setRetail(fmt(result.retailRounded, result.retail));
     setWholesale(fmt(result.wholesaleRounded, result.wholesale));
@@ -116,7 +119,6 @@ export default function AdminPricing() {
       setRetail("");
       setWholesale("");
       setManualPrices(false);
-      setTyped((m) => { const n = { ...m }; delete n[k]; return n; });
       setMessage(null);
       return;
     }
@@ -140,7 +142,6 @@ export default function AdminPricing() {
     setRetail("");
     setWholesale("");
     setManualPrices(false);
-    setTyped({});
     setMessage(null);
   };
 
@@ -186,7 +187,7 @@ export default function AdminPricing() {
     if (chEdit[k]) return chEdit[k];
     const c = chargeCountsFor(r.photo.caption, r.folderId);
     const f = (v) => (v === undefined || v === null ? "" : String(v));
-    return c ? { pq: f(c.print), pr: f(c.printRate ?? formula.printRate), fq: f(c.fit), fr: f(c.fittingRate ?? formula.fittingRate) } : { pq: "", pr: "", fq: "", fr: "" };
+    return c ? { pq: f(c.print), pr: f(c.printRate), fq: f(c.fit), fr: f(c.fittingRate) } : { pq: "", pr: "", fq: "", fr: "" };
   };
   const chSet = (r, field, v) => {
     setChDone((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
@@ -254,11 +255,10 @@ export default function AdminPricing() {
     try {
       if (addFit) {
         // each item: base as typed, retail and wholesale from the formula with the item's own printing / fitting counts
-        const missing = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) && !typedCounts(typed[keyOf(r)]?.p, typed[keyOf(r)]?.f));
-        if (missing.length) return setMessage({ type: "error", text: t("pr_errCounts") + " " + missing.slice(0, 5).map((r) => r.photo.caption).join(", ") });
+        const missing = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId));
+        if (missing.length) return setMessage({ type: "error", text: t("pr_errNoCharges") + " " + missing.slice(0, 5).map((r) => r.photo.caption).join(", ") });
         const plan = picked.map((r) => {
-          const tc = typed[keyOf(r)];
-          const counts = chargeCountsFor(r.photo.caption, r.folderId) || typedCounts(tc?.p, tc?.f);
+          const counts = chargeCountsFor(r.photo.caption, r.folderId);
           const cost = baseNum; // the typed base, as it is
           const c = computePrices({ ...formulaWithCounts(formula, r.photo.caption, r.folderId, counts), cost });
           return { r, b: cost, c }; // base saved as typed; printing and fitting only go into retail / wholesale
@@ -332,10 +332,6 @@ export default function AdminPricing() {
           <div className="pr-calc-grid">
             {formulaInput("pcsPerSet", t("pr_pcs"))}
             {formulaInput("taxPct", t("pr_tax"))}
-            {formulaInput("printQty", t("pr_printQty"))}
-            {formulaInput("printRate", t("pr_printRate"))}
-            {formulaInput("fittingQty", t("pr_fitQty"))}
-            {formulaInput("fittingRate", t("pr_fitRate"))}
             {formulaInput("retailMarginPct", t("pr_retailMargin"))}
             {formulaInput("wholesaleMarginPct", t("pr_wholesaleMargin"))}
           </div>
@@ -444,13 +440,9 @@ export default function AdminPricing() {
               <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} placeholder="0" data-testid="pr-wholesale" />
             </label>
           </div>
-          {addFit && picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 12).map((r) => (
-            <div className="pr-hint" key={keyOf(r)} data-testid="pr-counts-row">
-              <span>{r.photo.caption}: {t("pr_noChargesAsk", { p: formula.printRate, f: formula.fittingRate })} </span>
-              <input className="field-input" inputMode="numeric" placeholder={t("pr_printCount")} value={typed[keyOf(r)]?.p ?? ""} data-testid="pr-printcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], p: e.target.value } })} />
-              <input className="field-input" inputMode="numeric" placeholder={t("pr_fitCount")} value={typed[keyOf(r)]?.f ?? ""} data-testid="pr-fitcount" onChange={(e) => setTyped({ ...typed, [keyOf(r)]: { ...typed[keyOf(r)], f: e.target.value } })} />
-            </div>
-          ))}
+          {addFit && picked.some((r) => !chargeCountsFor(r.photo.caption, r.folderId)) && (
+            <p className="pr-warn" data-testid="pr-nocharges">{t("pr_errNoCharges")} {picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 5).map((r) => r.photo.caption).join(", ")}</p>
+          )}
           {wholesaleAboveRetail && !addFit && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
           {message && (
             <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
