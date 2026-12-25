@@ -513,15 +513,12 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-item"]').nth(30).locator("input[type=checkbox]").check(); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(150);
   check("ticked but nothing typed: the message names the product and asks for its base price", /Nothing to apply for .+Type the base price in the Base box/.test(await page.locator('[data-testid="pr-msg"]').innerText()), await page.locator('[data-testid="pr-msg"]').innerText());
-  // empty / invalid / nothing ticked
-  await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100); // un-tick the product again
-  await page.fill('[data-testid="pr-retail"]', ""); await page.fill('[data-testid="pr-wholesale"]', "");
-  await page.locator('[data-testid="pr-apply"]').click();
-  check("nothing typed → asked to enter a price", /Enter a retail price/.test(await page.locator('[data-testid="pr-msg"]').innerText()));
-  await page.fill('[data-testid="pr-retail"]', "10"); await page.fill('[data-testid="pr-wholesale"]', "7");
-  await page.locator('[data-testid="pr-apply"]').click();
-  check("nothing ticked → asked to tick a product", /Tick at least one/.test(await page.locator('[data-testid="pr-msg"]').innerText()));
-  await page.fill('[data-testid="pr-wholesale"]', "12");
+  // the bottom panel only opens when a product is ticked
+  await page.locator('[data-testid="pr-clear"]').click().catch(() => {}); await page.waitForTimeout(100);
+  check("nothing ticked → the bottom panel (base, retail, wholesale, Apply) is not shown", (await page.locator('[data-testid="pr-dock"]').count()) === 0);
+  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").evaluate((e) => e.click()); await page.waitForTimeout(150);
+  check("ticking a product opens the bottom panel", (await page.locator('[data-testid="pr-dock"]').count()) === 1);
+  await page.fill('[data-testid="pr-retail"]', "10"); await page.fill('[data-testid="pr-wholesale"]', "12");
   check("wholesale above retail shows a warning", (await page.locator('[data-testid="pr-warn"]').count()) === 1);
   await page.fill('[data-testid="pr-wholesale"]', "7");
   // tick ONE normal product and the backup product, then apply both prices
@@ -556,18 +553,18 @@ const check = (name, ok, extra = "") => {
   await firstItem.locator("input[type=checkbox]").evaluate(e=>e.click()); await firstItem.locator("input[type=checkbox]").evaluate(e=>e.click()); await page.waitForTimeout(250);
   check("ticking a product with prices fills base 4.75, retail 11.7 and wholesale 9.15 (not recalculated over them)", (await page.inputValue('[data-testid="pr-base"]')) === "4.75" && (await page.inputValue('[data-testid="pr-retail"]')) === "11.7" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.15");
   // Clear un-ticks the products and empties the boxes at the bottom
+  const cbx = () => firstItem.locator("input[type=checkbox]");
+  const tick = async () => { if (!(await cbx().isChecked())) await cbx().evaluate((e) => e.click()); await page.waitForTimeout(250); };
   await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(200);
-  check("Clear empties base, retail and wholesale and un-ticks the product", (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "" && !(await firstItem.locator("input[type=checkbox]").isChecked()));
-  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
-  await page.getByRole("button", { name: /clear/i }).first().click(); await page.waitForTimeout(150);
-  check("Clear un-ticks the products and empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
-  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick again for the next steps
-  await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(150);
-  check("Clear unticks the products AND empties the base, retail and wholesale boxes", (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0 && (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
-  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250); // tick it again for the steps below
-  await firstItem.locator("input[type=checkbox]").evaluate(e=>e.click()); await page.waitForTimeout(150);
-  check("un-ticking the product empties the base, retail and wholesale boxes", (await page.inputValue('[data-testid="pr-base"]')) === "" && (await page.inputValue('[data-testid="pr-retail"]')) === "" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "");
-  await firstItem.locator("input[type=checkbox]").check(); await page.waitForTimeout(250);
+  check("Clear un-ticks the product and closes the bottom panel", (await page.locator('[data-testid="pr-dock"]').count()) === 0 && !(await cbx().isChecked()));
+  await tick();
+  check("ticking again opens the panel with the product's saved prices (nothing stale from before): 4.75 / 11.7 / 9.15", (await page.inputValue('[data-testid="pr-base"]')) === "4.75" && (await page.inputValue('[data-testid="pr-retail"]')) === "11.7" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "9.15");
+  await page.fill('[data-testid="pr-base"]', "9"); await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(150);
+  await tick();
+  check("a base typed before Clear does not come back after ticking again", (await page.inputValue('[data-testid="pr-base"]')) === "4.75");
+  await cbx().evaluate((e) => e.click()); await page.waitForTimeout(150);
+  check("un-ticking the only product closes the bottom panel", (await page.locator('[data-testid="pr-dock"]').count()) === 0);
+  await tick();
   const vpBefore = page.viewportSize();
   await page.setViewportSize({ width: 360, height: 740 }); await page.waitForTimeout(200);
   await page.evaluate(() => { document.querySelector('[data-testid="pr-apply"]').textContent = "12 பொருட்களுக்குப் பயன்படுத்து"; }); // the longest (Tamil) label
@@ -623,7 +620,7 @@ const check = (name, ok, extra = "") => {
   check("reset goes back to the built-in list (2, 80, 2, 80) and removes the saved copy", (await chRow.locator('[data-testid="pr-in-pq"]').inputValue()) === "2" && !(await ls("ujp_item_charges_v1")).aryaringbeet);
   await page.locator('[data-testid="pr-clear"]').click(); await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
   // the recalculation also refreshed Crystal Round Box (it has charges now): put its retail price of 12 back for the dispatch tests
-  await page.locator('[data-testid="pr-clear"]').click(); await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); await page.waitForTimeout(150);
   await page.fill('[data-testid="pr-base"]', ""); await page.fill('[data-testid="pr-retail"]', "12"); await page.fill('[data-testid="pr-wholesale"]', "");
   await page.locator('[data-testid="pr-apply"]').click(); await page.waitForTimeout(300);

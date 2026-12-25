@@ -238,7 +238,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹7\.8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
   // printing & fitting charges edited on screen are saved in the admin-only itemCharges collection
   const crb = () => page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]");
-  await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
+  if (await page.locator('[data-testid="pr-clear"]').count()) { await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100); }
   await crb().evaluate((e) => e.click()); await page.waitForTimeout(150);
   check("Crystal Round Box (blank in the sheet) shows the summary of the charges saved a moment ago (printing 4, fitting 0, ₹80)", /printing 4, fitting 0, ₹80/.test(await page.locator('[data-testid="pr-inline-have"]').innerText()) && !!(await doc("itemCharges/crystalroundbox")));
   await page.locator('[data-testid="pr-in-change"]').click(); await page.waitForTimeout(100);

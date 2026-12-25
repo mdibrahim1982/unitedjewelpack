@@ -389,6 +389,33 @@ export default function AdminPricing() {
         </div>
 
         {/* stays at the bottom of the screen while the product list is scrolled */}
+        <div className="pr-recalcwrap">
+            <div className="pr-recalc" data-testid="pr-recalc-box">
+              {!recalc ? (
+                <button type="button" className="btn btn-ghost" onClick={prepareRecalc} data-testid="pr-recalc">
+                  {t("pr_recalc")}
+                </button>
+              ) : (
+                <div className="pr-hint" data-testid="pr-recalc-plan">
+                  <p>{t("pr_recalcPlan", { n: recalc.plan.length })}</p>
+                  {recalc.noBase.length > 0 && <p>{t("pr_recalcNoBase", { n: recalc.noBase.length })}</p>}
+                  {recalc.noCounts.length > 0 && <p>{t("pr_recalcNoCounts", { n: recalc.noCounts.length, names: recalc.noCounts.slice(0, 6).join(", ") })}</p>}
+                  <button type="button" className="btn btn-solid" disabled={busy || recalc.plan.length === 0} onClick={confirmRecalc} data-testid="pr-recalc-confirm">
+                    {t("pr_recalcConfirm", { n: recalc.plan.length })}
+                  </button>{" "}
+                  <button type="button" className="btn btn-ghost" onClick={() => setRecalc(null)}>
+                    {t("cancel")}
+                  </button>
+                </div>
+              )}
+            </div>
+          {picked.length === 0 && message && (
+              <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">
+                {message.text}
+              </p>
+            )}
+        </div>
+        {picked.length > 0 && (
         <div className="pr-dock" data-testid="pr-dock">
           <div className="pr-dock-inputs">
             <label className="pr-field">
@@ -463,25 +490,6 @@ export default function AdminPricing() {
               {message.text}
             </p>
           )}
-          <div className="pr-recalc" data-testid="pr-recalc-box">
-            {!recalc ? (
-              <button type="button" className="btn btn-ghost" onClick={prepareRecalc} data-testid="pr-recalc">
-                {t("pr_recalc")}
-              </button>
-            ) : (
-              <div className="pr-hint" data-testid="pr-recalc-plan">
-                <p>{t("pr_recalcPlan", { n: recalc.plan.length })}</p>
-                {recalc.noBase.length > 0 && <p>{t("pr_recalcNoBase", { n: recalc.noBase.length })}</p>}
-                {recalc.noCounts.length > 0 && <p>{t("pr_recalcNoCounts", { n: recalc.noCounts.length, names: recalc.noCounts.slice(0, 6).join(", ") })}</p>}
-                <button type="button" className="btn btn-solid" disabled={busy || recalc.plan.length === 0} onClick={confirmRecalc} data-testid="pr-recalc-confirm">
-                  {t("pr_recalcConfirm", { n: recalc.plan.length })}
-                </button>{" "}
-                <button type="button" className="btn btn-ghost" onClick={() => setRecalc(null)}>
-                  {t("cancel")}
-                </button>
-              </div>
-            )}
-          </div>
           <div className="pr-actions">
             <span className="pr-count">{t("pr_selected", { n: picked.length })}</span>
             <button type="button" className="btn btn-ghost" onClick={clearSelection} data-testid="pr-clear">
@@ -492,6 +500,7 @@ export default function AdminPricing() {
             </button>
           </div>
         </div>
+        )}
       </form>
     </div>
   );
