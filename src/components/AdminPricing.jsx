@@ -186,7 +186,8 @@ export default function AdminPricing() {
   };
   const chSetValue = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v, ...(field === "pr" ? { fr: v } : {}) } }));
   async function chSave(r) {
-    const res = await saveCharges(r.photo.caption, chValues(r));
+    const vals = chValues(r);
+    const res = await saveCharges(r.photo.caption, String(vals.fq).trim() === "" ? { ...vals, fq: "0" } : vals); // blank fitting quantity = 0
     setChDone((m) => ({ ...m, [chargeKey(r.photo.caption)]: res.ok ? "ok" : "error" }));
     if (res.ok) {
       setChEdit((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
@@ -420,15 +421,15 @@ export default function AdminPricing() {
           <div className="pr-dock-inputs">
             <label className="pr-field">
               <span>{t("pr_base")}</span>
-              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => { setBase(e.target.value); setManualPrices(false); }} data-testid="pr-base" />
+              <input className={"field-input" + (baseText === "" && picked.some((r) => !(baseOf(r.folderId, r.photo.id) > 0)) ? " field-bad" : "")} placeholder="0" inputMode="decimal" value={base} onChange={(e) => { setBase(e.target.value); setManualPrices(false); }} data-testid="pr-base" />
             </label>
             <label className="pr-field">
               <span>{t("pr_retail")}</span>
-              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => { setRetail(e.target.value); setManualPrices(true); }} data-testid="pr-retail" />
+              <input className="field-input" placeholder="0" inputMode="decimal" value={retail} onChange={(e) => { setRetail(e.target.value); setManualPrices(true); }} data-testid="pr-retail" />
             </label>
             <label className="pr-field">
               <span>{t("pr_wholesale")}</span>
-              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} data-testid="pr-wholesale" />
+              <input className="field-input" placeholder="0" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} data-testid="pr-wholesale" />
             </label>
           </div>
           {picked.length > 0 && (() => {
@@ -447,7 +448,7 @@ export default function AdminPricing() {
                   const box = (field, label) => (
                     <label className="pr-calc-field">
                       <span>{label}</span>
-                      <input className="field-input" inputMode="decimal" value={v[field]} data-testid={"pr-in-" + field} onChange={(e) => chSet(r, field, e.target.value)} />
+                      <input className={"field-input" + (field !== "fq" && String(v[field]).trim() === "" ? " field-bad" : "")} aria-invalid={field !== "fq" && String(v[field]).trim() === ""} inputMode="decimal" value={v[field]} data-testid={"pr-in-" + field} onChange={(e) => chSet(r, field, e.target.value)} />
                     </label>
                   );
                   return (

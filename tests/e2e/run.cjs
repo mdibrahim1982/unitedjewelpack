@@ -485,7 +485,7 @@ const check = (name, ok, extra = "") => {
       const cb = items.nth(i).locator("input[type=checkbox]");
       await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
       if (await page.locator('[data-testid="pr-nocharges"]').count()) {
-        for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v);
+        for (const [f, v] of [["pq", "4"], ["pr", "80"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v); // fitting quantity left blank = 0
         await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(150);
       }
       await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
@@ -497,9 +497,14 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); // a base only gives a price for ticked products
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
   check("a ticked product with no saved printing & fitting charges is flagged, and no price is guessed", (await page.locator('[data-testid="pr-nocharges"]').count()) === 1 && (await page.inputValue('[data-testid="pr-retail"]')) === "", (await page.locator('[data-testid="pr-nocharges"]').count()) + " / retail=" + (await page.inputValue('[data-testid="pr-retail"]')));
-  check("the Base box has no grey hint text", (await page.locator('[data-testid="pr-base"]').getAttribute("placeholder")) === null);
+  check("Base, Retail and Wholesale boxes show a grey 0 as their hint", (await Promise.all(["pr-base", "pr-retail", "pr-wholesale"].map((id) => page.locator(`[data-testid="${id}"]`).getAttribute("placeholder")))).every((x) => x === "0"));
+  const bad = (id) => page.locator(`[data-testid="${id}"]`).evaluate((e) => e.classList.contains("field-bad"));
+  check("empty mandatory boxes (printing quantity, ₹ each) are highlighted red; the optional fitting quantity is not", (await bad("pr-in-pq")) && (await bad("pr-in-pr")) && !(await bad("pr-in-fq")) && !(await bad("pr-base")));
+  await page.fill('[data-testid="pr-base"]', ""); await page.waitForTimeout(100);
+  check("the Base box is highlighted red while a ticked product has no base price", await bad("pr-base"));
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(100);
   check("the ticked product shows its charges form right in the bottom panel", (await page.locator('[data-testid="pr-inline-ch"]').count()) === 1);
-  for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v);
+  for (const [f, v] of [["pq", "4"], ["pr", "80"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v); // fitting quantity left blank = 0
   await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(300);
   check("saving there shows a green tick and fills the prices from the base", (await page.locator('[data-testid="pr-in-ok"]').count()) === 1 && (await page.inputValue('[data-testid="pr-retail"]')) === "10", (await page.inputValue('[data-testid="pr-retail"]')));
   await counts22();

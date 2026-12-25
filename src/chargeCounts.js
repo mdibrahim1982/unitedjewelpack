@@ -29,6 +29,7 @@ export function chargeCountsFor(name, folderSlug) {
 // Charges typed by the admin for an item that has none: all four must be filled (0 or more).
 export function typedCounts(printQty, printRate, fitQty, fitRate) {
   const ok = (v) => String(v ?? "").trim() !== "" && Number.isFinite(Number(v)) && Number(v) >= 0;
+  if (String(fitQty ?? "").trim() === "") fitQty = 0; // a blank fitting quantity means none
   return ok(printQty) && ok(printRate) && ok(fitQty) && ok(fitRate)
     ? { print: Number(printQty), printRate: Number(printRate), fit: Number(fitQty), fittingRate: Number(fitRate) }
     : null;

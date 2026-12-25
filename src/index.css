@@ -1584,3 +1584,5 @@ header.site.banner::after{ display:none; }
 .pr-dock{ max-height:70vh; overflow-y:auto; }
 .pr-inline-ch{ border-top:1px dashed #e5b8be; padding:6px 0; }
 .pr-status .pr-hint{ margin:4px 0; }
+
+.field-input.field-bad{ border-color:#b3141c; background:#fff3f3; box-shadow:0 0 0 1px #b3141c inset; }
