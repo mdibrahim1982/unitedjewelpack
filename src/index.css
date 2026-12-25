@@ -1593,3 +1593,5 @@ header.site.banner::after{ display:none; }
 .pr-legend-box{ width:18px; height:12px; border:2px solid #b3141c; border-radius:3px; flex:none; background:#fff8f8; }
 .ph-cam{ padding:2px 8px; font-size:1rem; line-height:1.2; }
 .ph-x{ margin-left:4px; font-weight:700; }
+.admin-add-byname{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+.admin-add-byname .field-input{ flex:1 1 260px; min-width:0; }

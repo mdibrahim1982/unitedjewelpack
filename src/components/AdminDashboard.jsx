@@ -34,6 +34,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
   const {
     folders,
     addPhotos,
+    addNewItem,
     updateCaption,
     updatePrice,
     deletePhotos,
@@ -79,6 +80,8 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
   const [priceSavedId, setPriceSavedId] = useState(null);
   const [uploading, setUploading] = useState(false);
   const [uploadNotice, setUploadNotice] = useState(null);
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemMsg, setNewItemMsg] = useState(null);
   const [bulkMode, setBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [clickedHighlightId, setClickedHighlightId] = useState(null);
@@ -625,6 +628,35 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
                 <span className="admin-add-photo-hint">
                   {t("uploadPhotoHint")}
                 </span>
+                <form
+                  className="admin-add-byname"
+                  data-testid="add-by-name"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const name = newItemName.trim();
+                    if (!name) { setNewItemMsg({ type: "error", text: t("addByNameEmpty") }); return; }
+                    if (activeFolder.photos.some((p) => String(p.caption || "").trim().toLowerCase() === name.toLowerCase())) {
+                      setNewItemMsg({ type: "error", text: t("addByNameDup", { name }) });
+                      return;
+                    }
+                    await addNewItem(activeFolder.id, name);
+                    setNewItemName("");
+                    setNewItemMsg({ type: "ok", text: t("addByNameDone", { name }) });
+                  }}
+                >
+                  <input
+                    className="field-input"
+                    value={newItemName}
+                    onChange={(e) => { setNewItemName(e.target.value); setNewItemMsg(null); }}
+                    placeholder={t("addByNamePlaceholder")}
+                    aria-label={t("addByNamePlaceholder")}
+                    data-testid="add-by-name-input"
+                  />
+                  <button type="submit" className="btn btn-ghost btn-sm" data-testid="add-by-name-btn">{t("addByNameBtn")}</button>
+                  {newItemMsg && (
+                    <span className={newItemMsg.type === "ok" ? "pr-ch-ok" : "pb-bad"} role="status" data-testid="add-by-name-msg">{newItemMsg.text}</span>
+                  )}
+                </form>
               </div>
             )}
 
