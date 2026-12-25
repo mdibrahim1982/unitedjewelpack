@@ -27,7 +27,7 @@ const money = (n) => (Math.round(n * 100) / 100).toLocaleString("en-IN", { maxim
 // Supplier purchase bill → stock. The admin uploads the bill (shown only on screen while the form
 // is filled — it is not stored), types or pastes the rows, the app matches each Particulars to a
 // product, checks the figures, and "Apply to stock" adds the pieces once.
-export default function AdminPurchaseBill() {
+export default function AdminPurchaseBill({ onClose }) {
   const { t, lang } = useLanguage();
   const { publicFolders, receivePurchaseBill, rollbackPurchaseBill, deletePhotos, addNewItem, updatePrice } = usePhotoStore();
   const [suggestFor, setSuggestFor] = useState(null); // id of the row whose item-name suggestions are showing
@@ -55,6 +55,7 @@ export default function AdminPurchaseBill() {
   const [pasteText, setPasteText] = useState("");
   const [file, setFile] = useState(null); // { url, type, name }
   const [confirm, setConfirm] = useState(false);
+  const [closeAsk, setCloseAsk] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null); // { kind: "ok" | "error", text }
   const [history, setHistory] = useState([]);
@@ -229,6 +230,16 @@ export default function AdminPurchaseBill() {
     setBillNo("");
     setMessage({ kind: "ok", text: t("pb_cancelled") });
   }
+  // Close: leave the purchase bill without applying it (rows added from pasted text are taken back first)
+  const dirty = rows.some((r) => r.name.trim() || String(r.qty).trim() || String(r.rate).trim() || String(r.amount).trim()) || !!billNo.trim() || !!pasteText.trim() || Object.keys(baseUndo).length > 0;
+  function closeNow() {
+    const undo = Object.values(baseUndo);
+    if (undo.length) setWholesaleMany(undo.map((u) => ({ folderId: u.folderId, photoId: u.photoId, base: u.before })));
+    setBaseUndo({});
+    setCloseAsk(false);
+    if (onClose) onClose();
+  }
+  const closeBill = () => (dirty ? setCloseAsk(true) : closeNow());
   const addPasted = () => addFromText(pasteText);
   async function loadTextFile(e) {
     const f = e.target.files && e.target.files[0];
@@ -369,7 +380,10 @@ export default function AdminPurchaseBill() {
 
   return (
     <div className="admin-purchase" data-testid="purchase-bill">
-      <h3 className="serif pb-title">{t("pb_title")}</h3>
+      <div className="pb-titlebar">
+        <h3 className="serif pb-title">{t("pb_title")}</h3>
+        {onClose && <button type="button" className="btn btn-ghost btn-sm" data-testid="pb-close-top" onClick={closeBill}>✕ {t("pb_close")}</button>}
+      </div>
       <p className="admin-note">{t("pb_intro")}</p>
 
       <div className="pb-layout">
@@ -600,8 +614,8 @@ export default function AdminPurchaseBill() {
                       )}
                     </>
                   )}
-                  {!product && !isNew && row.name.trim() && (
-                    <select className="field-input pb-pick" value="" data-testid="pb-pick" onChange={(e) => setRow(row.id, { key: e.target.value })}>
+                  {!product && !isNew && (
+                    <select className="field-input pb-pick" value="" data-testid="pb-pick" onChange={(e) => { const p = byKey.get(e.target.value); setRow(row.id, { key: e.target.value, ...(p && !row.name.trim() ? { name: p.name } : {}) }); }}>
                       <option value="">{t("pb_choose")}</option>
                       {(match.status === "ambiguous" ? match.candidates : products).map((p) => (
                         <option key={p.key} value={p.key}>{p.folderName} — {p.name}</option>
@@ -682,6 +696,7 @@ export default function AdminPurchaseBill() {
           <button type="button" className="btn btn-solid" disabled={!canApply} data-testid="pb-apply" onClick={() => setConfirm(true)}>
             {t("pb_apply")}
           </button>
+          {onClose && <button type="button" className="btn btn-ghost" data-testid="pb-close" onClick={closeBill}>{t("pb_close")}</button>}
         </div>
       </div>
 
@@ -718,6 +733,17 @@ export default function AdminPurchaseBill() {
           okLabel={t("pb_rollback")}
           onCancel={() => setRollbackFor(null)}
           onConfirm={doRollback}
+        />
+      )}
+
+      {closeAsk && (
+        <ConfirmDialog
+          title={t("pb_closeTitle")}
+          message={t("pb_closeMsg")}
+          cancelLabel={t("pb_keepEditing")}
+          okLabel={t("pb_close")}
+          onCancel={() => setCloseAsk(false)}
+          onConfirm={closeNow}
         />
       )}
 

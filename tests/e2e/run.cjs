@@ -760,6 +760,18 @@ const check = (name, ok, extra = "") => {
   await reset({ "1": 1000, "2": 400, "3": 200 }); await adminTab("Inventory");
   await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(200);
   const pbl = (id) => page.locator(`[data-testid="${id}"]`);
+  // Close: leave the purchase bill without applying it
+  await pbl("pb-close").click(); await page.waitForTimeout(200);
+  check("Close on an empty bill goes straight back to the stock list", (await pbl("purchase-bill").count()) === 0 && (await pbl("inv-stock").count()) === 1);
+  await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(200);
+  await pbl("pb-billno").fill("999"); await pbl("pb-close-top").click(); await page.waitForTimeout(150);
+  check("Close on a bill with typed data asks first", (await page.locator(".confirm-ok-btn").count()) === 1 && (await pbl("purchase-bill").count()) === 1);
+  await page.locator(".confirm-cancel-btn").click(); await page.waitForTimeout(150);
+  check("Keep editing leaves the bill as it was", (await pbl("pb-billno").inputValue()) === "999");
+  await pbl("pb-close").click(); await page.waitForTimeout(150); await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(200);
+  check("confirming Close leaves the bill and throws away what was typed", (await pbl("purchase-bill").count()) === 0);
+  await page.locator('[data-testid="inv-bill"]').click(); await page.waitForTimeout(200);
+  check("reopening the purchase bill gives an empty form", (await pbl("pb-billno").inputValue()) === "");
   // no network in tests: the bill reader is switched off here, so uploading falls back to manual entry
   await page.evaluate(() => { window.Tesseract = { createWorker: async () => { throw new Error("offline"); } }; });
   check("the Inventory tab has a Purchase bill section with the form", (await pbl("purchase-bill").count()) === 1 && (await pbl("pb-row").count()) === 1);
@@ -800,6 +812,10 @@ const check = (name, ok, extra = "") => {
   check("an unknown item blocks Apply and offers a list to pick from", await pbl("pb-apply").isDisabled() && (await pbl("pb-pick").count()) === 1);
   await pbl("pb-pick").selectOption("ring-boxes:2"); await page.waitForTimeout(100);
   check("choosing the product from the list matches the row", await pbl("pb-apply").isEnabled());
+  await pbl("pb-name").first().fill(""); await page.waitForTimeout(100);
+  check("a line whose name was cleared still offers the product list", (await pbl("pb-pick").count()) >= 1);
+  await pbl("pb-pick").first().selectOption("ring-boxes:2"); await page.waitForTimeout(100);
+  check("picking from the list fills the empty name and matches the line", (await pbl("pb-name").first().inputValue()) !== "" && (await pbl("pb-change").first().inputValue()) === "ring-boxes:2");
   await pbl("pb-change").selectOption("ring-boxes:1"); await page.waitForTimeout(100);
   check("a matched line can be switched to another product afterwards", /Crystal Round Box/.test(await pbl("pb-match").first().innerText()) || (await pbl("pb-change").inputValue()) === "ring-boxes:1", await pbl("pb-match").first().innerText());
   await pbl("pb-change").selectOption("ring-boxes:2"); await page.waitForTimeout(100);

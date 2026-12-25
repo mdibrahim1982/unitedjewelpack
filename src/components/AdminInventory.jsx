@@ -310,7 +310,7 @@ export default function AdminInventory() {
         </button>
       </div>
       {section === "bill" ? (
-        <AdminPurchaseBill />
+        <AdminPurchaseBill onClose={() => setSection("stock")} />
       ) : (
       <>
       <p className="admin-note">{t("inventoryNote")}</p>

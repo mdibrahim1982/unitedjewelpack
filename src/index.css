@@ -1586,3 +1586,4 @@ header.site.banner::after{ display:none; }
 .pr-status .pr-hint{ margin:4px 0; }
 
 .field-input.field-bad{ border-color:#b3141c; background:#fff3f3; box-shadow:0 0 0 1px #b3141c inset; }
+.pb-titlebar{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
