@@ -138,6 +138,17 @@ export default function AdminPurchaseBill({ onClose }) {
     return hits.slice(0, 8);
   }
 
+  // true when `now` is empty or just a shorter piece of `orig` (a start of it, or some of its words)
+  function isCutDown(now, orig) {
+    const a = normName(now);
+    const b = normName(orig);
+    if (!a) return true;
+    if (a === b || a.length >= b.length) return false;
+    if (b.startsWith(a)) return true;
+    const bw = b.split(" ");
+    return a.split(" ").every((w) => bw.includes(w));
+  }
+
   // "Inox 1X4 red" → "N. Inox 1X4 Red" when exactly one catalogue item has the same words
   function fullName(name) {
     const m = matchProduct(name, products);
@@ -508,7 +519,8 @@ export default function AdminPurchaseBill({ onClose }) {
                       onBlur={() => {
                         setSuggestFor((cur) => (cur === row.id ? null : cur));
                         const orig = nameOnFocus.current[row.id];
-                        if (!row.name.trim() && orig && orig.name.trim()) { setRow(row.id, { name: orig.name, key: orig.key }); return; } // left empty: the original item comes back
+                        // left empty, or only part of the original name left ("N. Inox 1X4" of "N. Inox 1X4 Sandal"): the original item comes back
+                        if (orig && orig.name.trim() && isCutDown(row.name, orig.name)) { setRow(row.id, { name: orig.name, key: orig.key }); return; }
                         const full = fullName(row.name);
                         if (full !== row.name) setRow(row.id, { name: full, key: "" });
                       }}

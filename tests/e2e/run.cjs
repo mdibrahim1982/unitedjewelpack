@@ -816,6 +816,9 @@ const check = (name, ok, extra = "") => {
   const nameBefore = await pbl("pb-name").first().inputValue();
   await pbl("pb-name").first().fill(""); await pbl("pb-name").first().blur(); await page.waitForTimeout(150);
   check("leaving the name box empty puts the original item back", (await pbl("pb-name").first().inputValue()) === nameBefore && nameBefore !== "", nameBefore + " => " + await pbl("pb-name").first().inputValue());
+  await pbl("pb-name").first().fill("No Such"); await pbl("pb-name").first().blur(); await page.waitForTimeout(150);
+  check("deleting part of the name and leaving the box brings the full original name back", (await pbl("pb-name").first().inputValue()) === nameBefore, await pbl("pb-name").first().inputValue());
+  await pbl("pb-name").first().focus(); await page.waitForTimeout(100);
   await pbl("pb-name").first().fill(""); await page.waitForTimeout(100);
   check("a line whose name was cleared still offers the product list", (await pbl("pb-pick").count()) >= 1);
   await pbl("pb-pick").first().selectOption("ring-boxes:2"); await page.waitForTimeout(100);
