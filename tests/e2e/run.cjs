@@ -812,6 +812,10 @@ const check = (name, ok, extra = "") => {
   check("an unknown item blocks Apply and offers a list to pick from", await pbl("pb-apply").isDisabled() && (await pbl("pb-pick").count()) === 1);
   await pbl("pb-pick").selectOption("ring-boxes:2"); await page.waitForTimeout(100);
   check("choosing the product from the list matches the row", await pbl("pb-apply").isEnabled());
+  await pbl("pb-name").first().blur(); await pbl("pb-name").first().focus(); await page.waitForTimeout(100); // a fresh visit to the box
+  const nameBefore = await pbl("pb-name").first().inputValue();
+  await pbl("pb-name").first().fill(""); await pbl("pb-name").first().blur(); await page.waitForTimeout(150);
+  check("leaving the name box empty puts the original item back", (await pbl("pb-name").first().inputValue()) === nameBefore && nameBefore !== "", nameBefore + " => " + await pbl("pb-name").first().inputValue());
   await pbl("pb-name").first().fill(""); await page.waitForTimeout(100);
   check("a line whose name was cleared still offers the product list", (await pbl("pb-pick").count()) >= 1);
   await pbl("pb-pick").first().selectOption("ring-boxes:2"); await page.waitForTimeout(100);

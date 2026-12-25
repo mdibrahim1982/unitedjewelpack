@@ -50,6 +50,7 @@ export default function AdminPurchaseBill({ onClose }) {
   const [fitting, setFitting] = useState(readFittingTable);
   const changeFitting = (next) => { setFitting(next); saveFittingTable(next); };
   const nextId = useRef(1);
+  const nameOnFocus = useRef({}); // row id → the item (name, chosen product) the row had when its name box got the focus
   const newRow = (r = {}) => ({ id: nextId.current++, name: "", qty: "", rate: "", amount: "", key: "", newItem: false, folderId: "", printCount: "", printRate: "", fitCount: "", fitRate: "", fromOcr: false, ...r });
   const [rows, setRows] = useState(() => [newRow()]);
   const [pasteText, setPasteText] = useState("");
@@ -497,10 +498,12 @@ export default function AdminPurchaseBill({ onClose }) {
                       placeholder={t("pb_particulars")}
                       value={row.name}
                       data-testid="pb-name"
-                      onFocus={() => setSuggestFor(row.id)}
+                      onFocus={() => { nameOnFocus.current[row.id] = { name: row.name, key: row.key }; setSuggestFor(row.id); }}
                       onChange={(e) => { setRow(row.id, { name: e.target.value, key: "" }); setSuggestFor(row.id); }}
                       onBlur={() => {
                         setSuggestFor((cur) => (cur === row.id ? null : cur));
+                        const orig = nameOnFocus.current[row.id];
+                        if (!row.name.trim() && orig && orig.name.trim()) { setRow(row.id, { name: orig.name, key: orig.key }); return; } // left empty: the original item comes back
                         const full = fullName(row.name);
                         if (full !== row.name) setRow(row.id, { name: full, key: "" });
                       }}
