@@ -497,6 +497,7 @@ const check = (name, ok, extra = "") => {
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); // a base only gives a price for ticked products
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
   check("a ticked product with no saved printing & fitting charges is flagged, and no price is guessed", (await page.locator('[data-testid="pr-nocharges"]').count()) === 1 && (await page.inputValue('[data-testid="pr-retail"]')) === "", (await page.locator('[data-testid="pr-nocharges"]').count()) + " / retail=" + (await page.inputValue('[data-testid="pr-retail"]')));
+  check("products with no base price or no printing & fitting charges have a red outline (and a legend explains it)", (await page.locator('[data-testid="pr-item"][data-missing="true"]').count()) > 0 && (await page.locator('[data-testid="pr-legend"]').count()) === 1);
   check("Base, Retail and Wholesale boxes show a grey 0 as their hint", (await Promise.all(["pr-base", "pr-retail", "pr-wholesale"].map((id) => page.locator(`[data-testid="${id}"]`).getAttribute("placeholder")))).every((x) => x === "0"));
   const bad = (id) => page.locator(`[data-testid="${id}"]`).evaluate((e) => e.classList.contains("field-bad"));
   check("empty mandatory boxes (printing quantity, ₹ each) are highlighted red; the optional fitting quantity is not", (await bad("pr-in-pq")) && (await bad("pr-in-pr")) && !(await bad("pr-in-fq")) && !(await bad("pr-base")));

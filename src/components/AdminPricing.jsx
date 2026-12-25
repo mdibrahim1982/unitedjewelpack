@@ -353,6 +353,7 @@ export default function AdminPricing() {
           <input className="field-input pr-search" data-testid="pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
 
+        <p className="pr-hint pr-legend" data-testid="pr-legend"><span className="pr-legend-box" />{t("pr_missingLegend")}</p>
         <div className="pr-table-wrap">
           <table className="pr-table">
             <thead>
@@ -370,8 +371,9 @@ export default function AdminPricing() {
                 const k = keyOf(r);
                 const w = wholesaleOf(r.folderId, r.photo.id);
                 const bs = baseOf(r.folderId, r.photo.id);
+                const missing = bs === null || !chargeCountsFor(r.photo.caption, r.folderId); // base price or printing & fitting charges not set yet
                 return (
-                  <tr key={k} className={selected[k] ? "pr-row-on" : ""} data-testid="pr-item">
+                  <tr key={k} className={(selected[k] ? "pr-row-on" : "") + (missing ? " pr-row-missing" : "")} data-missing={missing ? "true" : undefined} title={missing ? t("pr_missingTip") : undefined} data-testid="pr-item">
                     <td>
                       <input type="checkbox" checked={!!selected[k]} onChange={(e) => toggleRow(r, e.target.checked)} aria-label={r.photo.caption || ""} />
                     </td>
