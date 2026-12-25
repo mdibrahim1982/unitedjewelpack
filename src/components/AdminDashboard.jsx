@@ -35,6 +35,7 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
     folders,
     addPhotos,
     addNewItem,
+    addFolder,
     updateCaption,
     updatePrice,
     deletePhotos,
@@ -81,6 +82,8 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
   const [uploading, setUploading] = useState(false);
   const [uploadNotice, setUploadNotice] = useState(null);
   const [newItemName, setNewItemName] = useState("");
+  const [newFolderName, setNewFolderName] = useState("");
+  const [newFolderMsg, setNewFolderMsg] = useState(null);
   const [newItemMsg, setNewItemMsg] = useState(null);
   const [bulkMode, setBulkMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
@@ -549,7 +552,11 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
               }
               onClick={() => selectFolder(folder.slug)}
             >
-              <img src={folder.cover} alt="" className="admin-folder-thumb" />
+              {folder.cover ? (
+                <img src={folder.cover} alt="" className="admin-folder-thumb" />
+              ) : (
+                <span className="admin-folder-thumb admin-folder-thumb-backup" aria-hidden="true">📁</span>
+              )}
               <span>
                 {translateFolderName(lang, folder.slug, folder.name)}
                 <small>
@@ -559,6 +566,33 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
               </span>
             </button>
           ))}
+
+          <form
+            className="admin-add-folder"
+            data-testid="add-folder"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const r = await addFolder(newFolderName);
+              if (r.ok) {
+                setNewFolderName("");
+                setNewFolderMsg({ type: "ok", text: t("addFolderDone", { name: r.name }) });
+                selectFolder(r.slug);
+              } else {
+                setNewFolderMsg({ type: "error", text: t(r.code === "exists" ? "addFolderExists" : r.code === "empty" || r.code === "bad_name" ? "addFolderEmpty" : "addFolderErr") });
+              }
+            }}
+          >
+            <input
+              className="field-input"
+              value={newFolderName}
+              onChange={(e) => { setNewFolderName(e.target.value); setNewFolderMsg(null); }}
+              placeholder={t("addFolderPlaceholder")}
+              aria-label={t("addFolderPlaceholder")}
+              data-testid="add-folder-input"
+            />
+            <button type="submit" className="btn btn-ghost btn-sm" data-testid="add-folder-btn">➕ {t("addFolderBtn")}</button>
+            {newFolderMsg && <small className={newFolderMsg.type === "ok" ? "pr-ch-ok" : "pb-bad"} role="status" data-testid="add-folder-msg">{newFolderMsg.text}</small>}
+          </form>
 
           <div className="admin-folder-list-label admin-folder-list-label-backup">
             🔒 {t("backupFoldersLabel")}

@@ -12,7 +12,7 @@ import { readPending, writePending, shrinkImage, photoFileName } from "./pending
 import { useRemoteCatalog } from "./firebase/RemoteCatalog";
 import { useAuth } from "./auth";
 import { copyWholesale } from "./wholesaleBridge";
-import { updateCatalog, mergeCatalog, effectivePatch, localCatalogSummary } from "./catalogSync";
+import { updateCatalog, mergeCatalog, effectivePatch, localCatalogSummary, isCustomFolderId, cleanFolderDef } from "./catalogSync";
 
 // Local copy (not imported from pricingStore, which depends on this file).
 function parseStock(value) {
@@ -99,6 +99,7 @@ function normalizePatch(patch) {
     prices: patch.prices || {},
     stock: patch.stock || {},
     added: patch.added || [],
+    ...(cleanFolderDef(patch.folderDef) ? { folderDef: cleanFolderDef(patch.folderDef) } : {}),
   };
 }
 
@@ -160,7 +161,28 @@ export function PhotoStoreProvider({ children }) {
   const unpublished = USE_REMOTE && isAdmin && !published && localSummary.folders.length > 0;
   const sharedCatalog = USE_REMOTE && !catalogError;
 
-  const folders = BASE_FOLDERS.map((f) => {
+  // Folders the admin created in the app ("cf-…"): their names live on the folder's own catalogue document
+  // (every device) — plus, for an admin, this browser's not-yet-published ones. Each also gets a Backup folder.
+  const customDefs = {};
+  if (!USE_REMOTE || isAdmin) {
+    for (const [id, raw] of Object.entries(patches)) {
+      const fd = isCustomFolderId(id) && cleanFolderDef(raw && raw.folderDef);
+      if (fd) customDefs[id] = fd;
+    }
+  }
+  if (sharedCatalog && catalogKnown) {
+    for (const [id, d] of Object.entries(catalogDocs || {})) {
+      const fd = isCustomFolderId(id) && cleanFolderDef(d && d.folderDef);
+      if (fd) customDefs[id] = fd;
+    }
+  }
+  const customBase = Object.entries(customDefs).flatMap(([id, d]) => [
+    { id, slug: d.slug, name: d.name, cover: "", photos: [], custom: true },
+    { id: `backup-${id}`, slug: `backup-${d.slug}`, name: `Backup-${d.name}`, cover: "", photos: [], adminOnly: true, restoreTargetId: id, custom: true },
+  ]);
+  const allBase = [...BASE_FOLDERS, ...customBase];
+
+  const folders = allBase.map((f) => {
     const merged = !sharedCatalog
       ? applyPatch(f, patches[f.id])
       : catalogKnown
@@ -216,6 +238,22 @@ export function PhotoStoreProvider({ children }) {
       setRemoteError({ code: (e && e.code) || "error" });
       return { ok: false, code: "error" };
     }
+  }
+
+  // Creates a new (empty) folder. Its pictures go under public/assets/folders/<slug>/ like the others.
+  async function addFolder(rawName) {
+    const name = String(rawName || "").trim().replace(/\s+/g, " ");
+    if (!name) return { ok: false, code: "empty" };
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    if (!slug) return { ok: false, code: "bad_name" };
+    if (folders.some((f) => !f.adminOnly && (f.slug === slug || f.name.toLowerCase() === name.toLowerCase()))) return { ok: false, code: "exists" };
+    const id = `cf-${slug}`;
+    const r = await updatePatch(id, (patch) => ({ ...patch, folderDef: { name, slug } }));
+    if (r && r.ok === false) {
+      setPatches((prev) => { const n = { ...prev }; delete n[id]; return n; });
+      return r;
+    }
+    return { ok: true, id, slug, name };
   }
 
   function getFolder(slug) {
@@ -295,7 +333,7 @@ export function PhotoStoreProvider({ children }) {
   // Picks a picture for a product that has none. It shows here at once; "Download photo files"
   // then gives the file to add under public/assets/folders/ so that customers see it too.
   async function setItemPhoto(folderId, photoId, file) {
-    const folder = BASE_FOLDERS.find((f) => f.id === folderId);
+    const folder = allBase.find((f) => f.id === folderId);
     const photo = folders.find((f) => f.id === folderId)?.photos.find((x) => x.id === photoId);
     if (!folder || !photo) return { ok: false, code: "not_found" };
     let dataUrl;
@@ -412,7 +450,7 @@ export function PhotoStoreProvider({ children }) {
           };
           next[folderId] = { ...patch, added };
         } else {
-          const base = BASE_FOLDERS.find((f) => f.id === folderId)?.photos.find(
+          const base = allBase.find((f) => f.id === folderId)?.photos.find(
             (p) => p.id === photoId
           );
           const current = parseStock(patch.stock[photoId] ?? base?.stock) ?? 0;
@@ -647,6 +685,7 @@ export function PhotoStoreProvider({ children }) {
       value={{
         folders,
         publicFolders,
+        addFolder,
         getFolder,
         addPhoto,
         addPhotos,

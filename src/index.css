@@ -1595,3 +1595,4 @@ header.site.banner::after{ display:none; }
 .ph-x{ margin-left:4px; font-weight:700; }
 .admin-add-byname{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
 .admin-add-byname .field-input{ flex:1 1 260px; min-width:0; }
+.admin-add-folder{ display:flex; flex-direction:column; gap:6px; margin:10px 0 14px; }

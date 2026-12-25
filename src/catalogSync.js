@@ -25,7 +25,15 @@ export function normalizeCatalog(d) {
     deletedIds: Array.isArray(d && d.deletedIds) ? d.deletedIds : [],
     edits: (d && d.edits) || {},
     added: Array.isArray(d && d.added) ? d.added : [],
+    folderDef: cleanFolderDef(d && d.folderDef),
   };
+}
+
+// A folder the admin created in the app (id "cf-…"): its name is kept on that folder's own catalogue document.
+export const isCustomFolderId = (folderId) => String(folderId).startsWith("cf-");
+export function cleanFolderDef(d) {
+  if (!d || typeof d !== "object" || typeof d.name !== "string" || !d.name.trim() || typeof d.slug !== "string") return null;
+  return { name: d.name.trim().slice(0, 60), slug: d.slug.slice(0, 60) };
 }
 
 // What is allowed to be written to Firestore (no data: images, no undefined).
@@ -38,16 +46,18 @@ export function sanitizeForRemote(patch, now = new Date()) {
       for (const k of ENTRY_FIELDS) out[k] = e[k] === undefined ? null : e[k];
       return out;
     });
-  return {
+  const out = {
     deletedIds: [...new Set(p.deletedIds)],
     edits: JSON.parse(JSON.stringify(p.edits)),
     added,
     updatedAt: (now instanceof Date ? now : new Date()).toISOString(),
   };
+  if (p.folderDef) out.folderDef = p.folderDef;
+  return out;
 }
 
 const sameContent = (a, b) => {
-  const strip = (x) => JSON.stringify({ d: x.deletedIds, e: x.edits, a: x.added });
+  const strip = (x) => JSON.stringify({ d: x.deletedIds, e: x.edits, a: x.added, f: x.folderDef || null });
   return strip(a) === strip(b);
 };
 
@@ -76,6 +86,7 @@ export function mergeCatalog(remote, local) {
     deletedIds: [...new Set([...r.deletedIds, ...l.deletedIds])],
     edits: { ...l.edits, ...r.edits },
     added: [...r.added, ...l.added.filter((e) => e && !isDataImg(e.img) && !seen.has(e.id))],
+    folderDef: r.folderDef || l.folderDef || null,
   };
 }
 
@@ -85,7 +96,7 @@ export function localCatalogSummary(localPatches) {
   for (const [folderId, raw] of Object.entries(localPatches || {})) {
     const p = normalizeCatalog(raw);
     const shareable = p.added.filter((e) => e && !isDataImg(e.img));
-    const n = p.deletedIds.length + Object.keys(p.edits).length + shareable.length;
+    const n = p.deletedIds.length + Object.keys(p.edits).length + shareable.length + (p.folderDef ? 1 : 0);
     if (n === 0) continue;
     out.folders.push(folderId);
     if (isBackupFolderId(folderId)) out.backedUp += shareable.length;
@@ -104,5 +115,5 @@ export function localCatalogSummary(localPatches) {
 export function effectivePatch(remote, local, mergeLocal) {
   const base = mergeLocal ? mergeCatalog(remote, local) : normalizeCatalog(remote);
   const localData = normalizeCatalog(local).added.filter((e) => e && isDataImg(e.img));
-  return { deletedIds: base.deletedIds, edits: base.edits, prices: {}, stock: {}, added: [...localData, ...base.added] };
+  return { deletedIds: base.deletedIds, edits: base.edits, prices: {}, stock: {}, added: [...localData, ...base.added], folderDef: base.folderDef || null };
 }

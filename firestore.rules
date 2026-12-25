@@ -102,7 +102,8 @@ service cloud.firestore {
     // Which photos are hidden / moved to Backup, and renamed captions (prices and
     // stock live in `inventory`). One document per folder, id = folder id.
     function validCatalog(d) {
-      return d.keys().hasOnly(['deletedIds', 'edits', 'added', 'updatedAt'])
+      return d.keys().hasOnly(['deletedIds', 'edits', 'added', 'updatedAt', 'folderDef'])
+        && (!('folderDef' in d) || (d.folderDef is map && d.folderDef.name is string && d.folderDef.name.size() <= 60))
         && d.deletedIds is list && d.deletedIds.size() <= 3000
         && d.edits is map
         && d.added is list && d.added.size() <= 2000;

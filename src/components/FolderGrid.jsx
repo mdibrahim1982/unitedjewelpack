@@ -11,14 +11,14 @@ export default function FolderGrid({ onOpenFolder }) {
       <p className="page-sub">{t("homeSubtitle")}</p>
 
       <div className="folder-grid">
-        {publicFolders.map((folder) => (
+        {publicFolders.filter((f) => !(f.custom && f.photos.length === 0)).map((folder) => ( // a folder the admin just created stays hidden from customers until it has an item
           <button
             key={folder.id}
             className="folder-tile"
             onClick={() => onOpenFolder(folder.slug)}
           >
             <div className="folder-cover">
-              <img src={folder.cover} alt={folder.name} loading="lazy" />
+              <img src={folder.cover || (folder.photos.find((p) => p.img) || {}).img} alt={folder.name} loading="lazy" />
             </div>
             <div className="folder-info">
               <span className="folder-icon" aria-hidden="true">

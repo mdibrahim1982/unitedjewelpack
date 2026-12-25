@@ -929,9 +929,16 @@ const check = (name, ok, extra = "") => {
   // ---- add a photo to the item that has none (Folders tab), shipped the same way as the old photos ----
   await role("admin"); await go("admin"); await page.locator(".admin-view-tab", { hasText: "Folders" }).click(); await page.waitForTimeout(200);
   check("the new item went to Ring Boxes", folderOfNew === "ring-boxes", folderOfNew);
-  await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click(); await page.waitForTimeout(300);
+  await page.locator(".admin-folder-item").first().click(); await page.waitForTimeout(300);
   const noPhotoCard = page.locator(".admin-photo-card", { hasText: "Brand New Ring Box" });
   check("a no-photo item shows an Add photo button in the Folders tab", (await noPhotoCard.locator('[data-testid="photo-add"]').count()) === 1);
+  await page.fill('[data-testid="add-folder-input"]', "Test Pouches"); await page.locator('[data-testid="add-folder-btn"]').click(); await page.waitForTimeout(500);
+  check("Add folder creates a new folder, opens it, and gives it a Backup folder too", (await page.locator(".admin-folder-item", { hasText: "Test Pouches" }).count()) === 2 && /Test Pouches/.test(await page.locator(".admin-panel-title").innerText()));
+  await page.fill('[data-testid="add-folder-input"]', "test pouches"); await page.locator('[data-testid="add-folder-btn"]').click(); await page.waitForTimeout(200);
+  check("a folder name that already exists is refused", /already exists/.test(await page.locator('[data-testid="add-folder-msg"]').innerText()));
+  await page.fill('[data-testid="add-by-name-input"]', "Pouch One"); await page.locator('[data-testid="add-by-name-btn"]').click(); await page.waitForTimeout(400);
+  check("an item can be added to the new folder", (await page.locator(".admin-photo-card", { hasText: "Pouch One" }).count()) === 1);
+  await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click(); await page.waitForTimeout(300);
   await page.fill('[data-testid="add-by-name-input"]', "Walk In Test Box"); await page.locator('[data-testid="add-by-name-btn"]').click(); await page.waitForTimeout(400);
   check("an item can be added by name only in the Folders tab; it shows as a name card with a camera", (await page.locator(".admin-photo-card", { hasText: "Walk In Test Box" }).count()) === 1 && (await page.locator(".admin-photo-card", { hasText: "Walk In Test Box" }).locator('[data-testid="photo-add"]').count()) === 1);
   await page.fill('[data-testid="add-by-name-input"]', "walk in test box"); await page.locator('[data-testid="add-by-name-btn"]').click(); await page.waitForTimeout(200);
@@ -1004,13 +1011,13 @@ const check = (name, ok, extra = "") => {
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const pAll = await patches();
   const tvlItems = Object.values(pAll).flatMap((f) => f.added || []).filter((a) => a.noPhoto);
-  check("15 products without photos were created with stock: 95 GR × 144 = 13680 pieces in total (the fitting lines add no stock)", tvlItems.filter((a) => a.caption !== "Brand New Ring Box" && a.caption !== "Walk In Test Box").length === 15 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box" && a.caption !== "Walk In Test Box").reduce((n, a) => n + a.stock, 0) === 13680);
+  check("15 products without photos were created with stock: 95 GR × 144 = 13680 pieces in total (the fitting lines add no stock)", tvlItems.filter((a) => a.caption !== "Brand New Ring Box" && a.caption !== "Pouch One" && a.caption !== "Walk In Test Box").length === 15 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box" && a.caption !== "Pouch One" && a.caption !== "Walk In Test Box").reduce((n, a) => n + a.stock, 0) === 13680);
   check("e.g. N. Inox 1X4 Cream has 432 pieces (3 GR) and a price", (() => { const it = tvlItems.find((a) => a.caption === "N. Inox 1X4 Cream"); return it && it.stock === 432 && it.price > 0; })());
   check("each item went to its folder: Cream to the one picked by hand, N. Inox 1X4 Red to Set Boxes (worked out from '1X4')", ((pAll[folderOpts[1]] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Cream") && ((pAll["set-boxes"] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Red"));
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);
-  check("the Stock list has no photo upload buttons", (await page.locator('[data-testid="inv-photo-add"], .admin-inventory-table .ph-cam').count()) === 0);
+  check("the Stock list shows only camera-icon photo buttons (no text)", (await page.locator('.admin-inventory-table .ph-cam').evaluateAll((b) => b.every((x) => x.innerText.trim() === "📷"))));
   // ---- the Stock list shows one folder at a time ----
   const sections = async () => (await page.locator(".admin-inventory-table").count());
   const rowCount = () => page.locator(".admin-inventory-table tbody tr").count();

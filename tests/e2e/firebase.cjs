@@ -298,6 +298,11 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   // now back up a photo from the admin screen
   await page.locator(".admin-photo-card .admin-delete-icon-btn").first().click(); await page.waitForTimeout(600);
   check("admin screen: one more photo removed", (await adminCards()) === nAll - 2);
+  await page.fill('[data-testid="add-folder-input"]', "Test Pouches"); await page.locator('[data-testid="add-folder-btn"]').click(); await page.waitForTimeout(800);
+  const cf = await doc("catalog/cf-test-pouches");
+  check("a new folder is saved to the shared catalogue with its name", cf && cf.folderDef && cf.folderDef.name === "Test Pouches", JSON.stringify(cf));
+  check("the new folder appears in the admin list", (await page.locator(".admin-folder-item", { hasText: "Test Pouches" }).count()) === 2);
+  await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click(); await page.waitForTimeout(300);
   const cat1 = await doc("catalog/ring-boxes");
   const bak1 = await doc("catalogBackup/backup-ring-boxes");
   check("removal saved to the public catalogue document", cat1 && cat1.deletedIds.length === 2);
