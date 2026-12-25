@@ -209,15 +209,22 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]").check();
-  const counts22 = async () => { // items with no saved charges (blank in the sheet): save 4 printings at ₹80 + no fitting (₹320 per set) in the per-item editor
-    const det = page.locator('[data-testid="pr-charges"]');
-    if (!(await det.evaluate((d) => d.open))) await det.locator("summary").click();
-    if (await page.locator('[data-testid="pr-ch-more"]').count()) await page.locator('[data-testid="pr-ch-more"]').click();
-    for (const row of await page.locator('[data-testid="pr-ch-row"]').all()) {
-      if ((await row.locator('[data-testid="pr-ch-pq"]').inputValue()) !== "") continue;
-      for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await row.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
-      await row.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(150);
+  const counts22 = async () => { // items with no saved charges (blank in the sheet): save 4 printings at ₹80 + no fitting (₹320 per set) in the bottom panel form
+    const base = await page.inputValue('[data-testid="pr-base"]');
+    const items = page.locator('[data-testid="pr-item"]'); const n = await items.count();
+    const was = []; for (let i = 0; i < n; i++) if (await items.nth(i).locator("input[type=checkbox]").isChecked()) was.push(i);
+    await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
+    for (let i = 0; i < n; i++) {
+      const cb = items.nth(i).locator("input[type=checkbox]");
+      await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
+      if (await page.locator('[data-testid="pr-nocharges"]').count()) {
+        for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v);
+        await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(150);
+      }
+      await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
     }
+    for (const i of was) await items.nth(i).locator("input[type=checkbox]").evaluate((e) => e.click());
+    if (base !== "") await page.fill('[data-testid="pr-base"]', base);
     await page.waitForTimeout(150);
   };
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150); await counts22();
@@ -230,20 +237,22 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
   check("after a reload the saved wholesale price is shown again (live from Firestore)", /₹7\.8/.test(await page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().innerText()));
   // printing & fitting charges edited on screen are saved in the admin-only itemCharges collection
-  if (!(await page.locator('[data-testid="pr-charges"]').evaluate((d) => d.open))) await page.locator('[data-testid="pr-charges"] summary').click();
-  const chRow = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
-  check("Crystal Round Box (blank in the sheet) shows the charges saved for it a moment ago: 4, 80, 0, 0", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "4" && (await chRow.locator('[data-testid="pr-ch-fq"]').inputValue()) === "0" && !!(await doc("itemCharges/crystalroundbox")));
-  for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"]]) await chRow.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
-  await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(700);
-  check("a green tick \"Saved\" appears next to the Save button", (await chRow.locator('[data-testid="pr-ch-ok"]').count()) === 1);
+  const crb = () => page.locator('[data-testid="pr-item"]', { hasText: "Crystal Round Box" }).first().locator("input[type=checkbox]");
+  await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
+  await crb().evaluate((e) => e.click()); await page.waitForTimeout(150);
+  check("Crystal Round Box (blank in the sheet) shows the summary of the charges saved a moment ago (printing 4, fitting 0, ₹80)", /printing 4, fitting 0, ₹80/.test(await page.locator('[data-testid="pr-inline-have"]').innerText()) && !!(await doc("itemCharges/crystalroundbox")));
+  await page.locator('[data-testid="pr-in-change"]').click(); await page.waitForTimeout(100);
+  for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v);
+  await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(700);
+  check("a green tick \"Saved\" appears next to the Save button", (await page.locator('[data-testid="pr-in-ok"]').count()) === 1);
   const chDoc = await doc("itemCharges/crystalroundbox");
   check("saving writes itemCharges/<name key> with the four numbers", chDoc && chDoc.name === "Crystal Round Box" && chDoc.pq === 3 && chDoc.pr === 80 && chDoc.fq === 2 && chDoc.fr === 80, JSON.stringify(chDoc));
   await page.reload(); await page.waitForTimeout(700);
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
-  if (!(await page.locator('[data-testid="pr-charges"]').evaluate((d) => d.open))) await page.locator('[data-testid="pr-charges"] summary').click();
-  const chRow2 = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
-  check("after a reload the saved charges are shown again (live from Firestore)", (await chRow2.locator('[data-testid="pr-ch-pq"]').inputValue()) === "3" && (await chRow2.locator('[data-testid="pr-ch-pr"]').inputValue()) === "80");
-  await chRow2.locator('[data-testid="pr-ch-reset"]').click(); await page.waitForTimeout(700);
+  await crb().evaluate((e) => e.click()); await page.waitForTimeout(200);
+  await page.locator('[data-testid="pr-in-change"]').click(); await page.waitForTimeout(100);
+  check("after a reload the saved charges are shown again (live from Firestore)", (await page.locator('[data-testid="pr-in-pq"]').inputValue()) === "3" && (await page.locator('[data-testid="pr-in-pr"]').inputValue()) === "80");
+  await page.locator('[data-testid="pr-in-reset"]').click(); await page.waitForTimeout(700);
   check("reset deletes the saved document", (await doc("itemCharges/crystalroundbox")) === undefined);
   await page.evaluate(() => { sessionStorage.clear(); });
 

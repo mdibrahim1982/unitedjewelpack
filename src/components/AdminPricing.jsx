@@ -168,20 +168,9 @@ export default function AdminPricing() {
 
   // ---- printing & fitting charges per item (edited here, saved in Firestore) ----
   const [chEdit, setChEdit] = useState({}); // key → { pq, pr, fq, fr } typed but not saved yet
-  const [chMore, setChMore] = useState(false);
   const [chMsg, setChMsg] = useState(null);
+  const [chOpen, setChOpen] = useState({}); // key → true: the charges form of a ticked product that already has charges was opened with "Change"
   const [chDone, setChDone] = useState({}); // key → "ok" | "error": shown next to that item's Save button
-  const chItems = (() => {
-    const seen = new Set();
-    const out = [];
-    for (const r of rows) {
-      const k = chargeKey(r.photo.caption);
-      if (!k || seen.has(k)) continue;
-      seen.add(k);
-      out.push(r);
-    }
-    return out;
-  })();
   const chValues = (r) => {
     const k = chargeKey(r.photo.caption);
     if (chEdit[k]) return chEdit[k];
@@ -353,41 +342,6 @@ export default function AdminPricing() {
           )}
         </details>
 
-        <details className="pr-chbox" data-testid="pr-charges">
-          <summary>{t("pr_chTitle")}</summary>
-          <p className="pr-hint">{t("pr_chHint")}</p>
-          {chMsg && <p className={"pr-msg " + (chMsg.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-ch-msg">{chMsg.text}</p>}
-          {(chMore ? chItems : chItems.slice(0, 25)).map((r) => {
-            const k = chargeKey(r.photo.caption);
-            const v = chValues(r);
-            const input = (field, label) => (
-              <label className="pr-calc-field">
-                <span>{label}</span>
-                <input className="field-input" inputMode="decimal" value={v[field]} data-testid={"pr-ch-" + field} onChange={(e) => chSet(r, field, e.target.value)} />
-              </label>
-            );
-            return (
-              <div className="pr-ch-row" key={k} data-testid="pr-ch-row">
-                <strong>{r.photo.caption}{savedCharges[k] ? <small> · {t("pr_chEdited")}</small> : null}{!chargeCountsFor(r.photo.caption, r.folderId) && !chEdit[k] ? <small className="pr-warn"> · {t("pr_chBlank")}</small> : null}</strong>
-                <div className="pr-calc-grid">
-                  {input("pq", t("pr_printQty"))}
-                  {input("fq", t("pr_fitQty"))}
-                  {input("pr", t("pr_eachRate"))}
-                </div>
-                <div className="pr-ch-btns">
-                  <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-ch-save">{t("pr_chSave")}</button>
-                  {chDone[k] === "ok" && <span className="pr-ch-ok" role="status" data-testid="pr-ch-ok">✓ {t("pr_chSavedShort")}</span>}
-                  {chDone[k] === "error" && <span className="pr-warn" role="status" data-testid="pr-ch-fail">✗ {t("pr_errSave")}</span>}
-                  {savedCharges[k] && <button type="button" className="btn btn-ghost btn-sm" onClick={() => chReset(r)} data-testid="pr-ch-reset">{t("pr_chReset")}</button>}
-                </div>
-              </div>
-            );
-          })}
-          {!chMore && chItems.length > 25 && (
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChMore(true)} data-testid="pr-ch-more">{t("pr_chMore", { n: chItems.length - 25 })}</button>
-          )}
-        </details>
-
         <div className="pr-row pr-tools">
           <input className="field-input pr-search" data-testid="pr-search" type="search" placeholder={t("pr_search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
@@ -452,7 +406,8 @@ export default function AdminPricing() {
           </div>
           {picked.length > 0 && (() => {
             // what the ticked products still need, with the charges form right here (no scrolling up)
-            const need = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) || chDone[chargeKey(r.photo.caption)]);
+            const need = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) || chDone[chargeKey(r.photo.caption)] || chOpen[chargeKey(r.photo.caption)]);
+            const haveClosed = picked.filter((r) => !need.includes(r));
             const noBase = picked.filter((r) => !(baseOf(r.folderId, r.photo.id) > 0));
             return (
               <div className="pr-status" data-testid="pr-status">
@@ -481,10 +436,23 @@ export default function AdminPricing() {
                         <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-in-save">{t("pr_chSave")}</button>
                         {chDone[k] === "ok" && <span className="pr-ch-ok" role="status" data-testid="pr-in-ok">✓ {t("pr_chSavedShort")}</span>}
                         {chDone[k] === "error" && <span className="pr-warn" role="status">✗ {t("pr_errSave")}</span>}
+                        {savedCharges[k] && <button type="button" className="btn btn-ghost btn-sm" onClick={() => chReset(r)} data-testid="pr-in-reset">{t("pr_chReset")}</button>}
                       </div>
                     </div>
                   );
                 })}
+                {haveClosed.slice(0, 3).map((r) => {
+                  const c = chargeCountsFor(r.photo.caption, r.folderId);
+                  const rate = c.print > 0 || !c.fit ? c.printRate : c.fittingRate;
+                  return (
+                    <div className="pr-inline-ch" key={chargeKey(r.photo.caption)} data-testid="pr-inline-have">
+                      <strong>{r.photo.caption}</strong>
+                      <small> · {t("pr_haveCharges", { p: c.print, f: c.fit, r: rate })}</small>{" "}
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setChOpen((m) => ({ ...m, [chargeKey(r.photo.caption)]: true }))} data-testid="pr-in-change">{t("pr_chChange")}</button>
+                    </div>
+                  );
+                })}
+                {chMsg && <p className={"pr-msg " + (chMsg.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-ch-msg">{chMsg.text}</p>}
                 {need.length > 2 && <p className="pr-hint">{t("pr_moreNeed", { n: need.length - 2 })}</p>}
               </div>
             );

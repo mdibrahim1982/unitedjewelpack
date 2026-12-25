@@ -476,15 +476,22 @@ const check = (name, ok, extra = "") => {
   await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(150);
   check("the folder's backup product is in the same list (no separate Backup choice or label)", (await page.locator('[data-testid="pr-item"]', { hasText: "Backed Up Ring" }).count()) === 1 && (await page.locator(".pr-badge").count()) === 0 && !/backup/i.test(await page.locator('[data-testid="admin-pricing"] form').innerText()));
   // base price → both prices are worked out
-  const counts22 = async () => { // items with no saved charges (blank in the sheet): save 4 printings at ₹80 + no fitting (₹320 per set) in the per-item editor
-    const det = page.locator('[data-testid="pr-charges"]');
-    if (!(await det.evaluate((d) => d.open))) await det.locator("summary").click();
-    if (await page.locator('[data-testid="pr-ch-more"]').count()) await page.locator('[data-testid="pr-ch-more"]').click();
-    for (const row of await page.locator('[data-testid="pr-ch-row"]').all()) {
-      if ((await row.locator('[data-testid="pr-ch-pq"]').inputValue()) !== "") continue;
-      for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await row.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
-      await row.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(150);
+  const counts22 = async () => { // items with no saved charges (blank in the sheet): save 4 printings at ₹80 + no fitting (₹320 per set) in the bottom panel form
+    const base = await page.inputValue('[data-testid="pr-base"]');
+    const items = page.locator('[data-testid="pr-item"]'); const n = await items.count();
+    const was = []; for (let i = 0; i < n; i++) if (await items.nth(i).locator("input[type=checkbox]").isChecked()) was.push(i);
+    await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
+    for (let i = 0; i < n; i++) {
+      const cb = items.nth(i).locator("input[type=checkbox]");
+      await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
+      if (await page.locator('[data-testid="pr-nocharges"]').count()) {
+        for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v);
+        await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(150);
+      }
+      await cb.evaluate((e) => e.click()); await page.waitForTimeout(40);
     }
+    for (const i of was) await items.nth(i).locator("input[type=checkbox]").evaluate((e) => e.click());
+    if (base !== "") await page.fill('[data-testid="pr-base"]', base);
     await page.waitForTimeout(150);
   };
   await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").check(); // a base only gives a price for ticked products
@@ -599,20 +606,21 @@ const check = (name, ok, extra = "") => {
   // edit an item's printing & fitting charges on screen: they are used straight away, and can be reset
   await page.locator('[data-testid="pr-clear"]').click(); await page.waitForTimeout(100);
   await page.fill('[data-testid="pr-search"]', "Arya Ring(Beet)"); await page.waitForTimeout(200);
-  if (!(await page.locator('[data-testid="pr-charges"]').evaluate((d) => d.open))) await page.locator('[data-testid="pr-charges"] summary').click();
-  const chRow = page.locator('[data-testid="pr-ch-row"]', { hasText: "Arya Ring(Beet)" }).first();
-  check("the charges editor shows the sheet's values for Arya Ring(Beet): 2, 80, 2, 80", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "2" && (await chRow.locator('[data-testid="pr-ch-pr"]').inputValue()) === "80" && (await chRow.locator('[data-testid="pr-ch-fq"]').inputValue()) === "2");
-  await chRow.locator('[data-testid="pr-ch-pq"]').fill("1"); await chRow.locator('[data-testid="pr-ch-pr"]').fill("5");
-  await chRow.locator('[data-testid="pr-ch-fq"]').fill("0");
-  await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(250);
-  check("a green tick \"Saved\" appears next to that item's Save button", (await chRow.locator('[data-testid="pr-ch-ok"]').count()) === 1 && /Saved/.test(await chRow.locator('[data-testid="pr-ch-ok"]').innerText()));
+  await page.locator('[data-testid="pr-item"]', { hasText: "Arya Ring(Beet)" }).first().locator("input[type=checkbox]").evaluate((e) => e.click()); await page.waitForTimeout(150);
+  await page.locator('[data-testid="pr-in-change"]').click(); await page.waitForTimeout(100);
+  const chRow = page.locator('[data-testid="pr-inline-ch"]');
+  check("the bottom form shows the sheet's values for Arya Ring(Beet): 2, 80, 2, 80", (await chRow.locator('[data-testid="pr-in-pq"]').inputValue()) === "2" && (await chRow.locator('[data-testid="pr-in-pr"]').inputValue()) === "80" && (await chRow.locator('[data-testid="pr-in-fq"]').inputValue()) === "2");
+  await chRow.locator('[data-testid="pr-in-pq"]').fill("1"); await chRow.locator('[data-testid="pr-in-pr"]').fill("5");
+  await chRow.locator('[data-testid="pr-in-fq"]').fill("0");
+  await chRow.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(250);
+  check("a green tick \"Saved\" appears next to that item's Save button", (await chRow.locator('[data-testid="pr-in-ok"]').count()) === 1 && /Saved/.test(await chRow.locator('[data-testid="pr-in-ok"]').innerText()));
   check("saving the charges keeps them in this browser", JSON.stringify((await ls("ujp_item_charges_v1")).aryaringbeet) === JSON.stringify({ name: "Arya Ring(Beet)", pq: 1, pr: 5, fq: 0, fr: 5 }), JSON.stringify(await ls("ujp_item_charges_v1")));
-  await page.locator('[data-testid="pr-item"]', { hasText: "Arya Ring(Beet)" }).first().locator("input[type=checkbox]").check(); await page.waitForTimeout(150);
+  await page.waitForTimeout(100);
   await page.fill('[data-testid="pr-base"]', "5.0"); await page.waitForTimeout(200);
   // base 5: 720 × 1.07 = 770.4 + 5 = 775.4 → retail ×1.6 ÷ 144 = 8.616 → 8.65, wholesale ×1.25 ÷ 144 = 6.73 → 6.75
   check("the edited charges (1 printing at ₹5, no fitting) are used: retail 8.65, wholesale 6.75", (await page.inputValue('[data-testid="pr-retail"]')) === "8.65" && (await page.inputValue('[data-testid="pr-wholesale"]')) === "6.75", (await page.inputValue('[data-testid="pr-retail"]')) + "/" + (await page.inputValue('[data-testid="pr-wholesale"]')));
-  await chRow.locator('[data-testid="pr-ch-reset"]').click(); await page.waitForTimeout(250);
-  check("reset goes back to the built-in list (2, 80, 2, 80) and removes the saved copy", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "2" && !(await ls("ujp_item_charges_v1")).aryaringbeet);
+  await chRow.locator('[data-testid="pr-in-reset"]').click(); await page.waitForTimeout(250);
+  check("reset goes back to the built-in list (2, 80, 2, 80) and removes the saved copy", (await chRow.locator('[data-testid="pr-in-pq"]').inputValue()) === "2" && !(await ls("ujp_item_charges_v1")).aryaringbeet);
   await page.locator('[data-testid="pr-clear"]').click(); await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
   // the recalculation also refreshed Crystal Round Box (it has charges now): put its retail price of 12 back for the dispatch tests
   await page.locator('[data-testid="pr-clear"]').click(); await page.fill('[data-testid="pr-search"]', ""); await page.waitForTimeout(150);
