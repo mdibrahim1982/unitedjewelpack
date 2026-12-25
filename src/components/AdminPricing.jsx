@@ -198,6 +198,7 @@ export default function AdminPricing() {
     const k = chargeKey(r.photo.caption);
     const drop = (m) => { const n = { ...m }; delete n[k]; return n; };
     setChEdit(drop); setChDone(drop); setChOpen(drop);
+    if (!chargeCountsFor(r.photo.caption, r.folderId)) toggleRow(r, false); // nothing saved to go back to: un-tick the product
   }
   async function chReset(r) {
     const res = await resetCharges(r.photo.caption);

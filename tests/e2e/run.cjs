@@ -504,6 +504,16 @@ const check = (name, ok, extra = "") => {
   check("the Base box is highlighted red while a ticked product has no base price", await bad("pr-base"));
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(100);
   check("the ticked product shows its charges form right in the bottom panel", (await page.locator('[data-testid="pr-inline-ch"]').count()) === 1);
+  await page.locator('[data-testid="pr-in-pq"]').fill("7"); await page.locator('[data-testid="pr-in-cancel"]').click(); await page.waitForTimeout(200);
+  check("Cancel on an item with no saved charges clears what was typed and un-ticks it (the panel closes)", (await page.locator('[data-testid="pr-dock"]').count()) === 0 && (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0);
+  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").evaluate((e) => e.click()); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
+  check("ticking it again shows an empty charges form", (await page.locator('[data-testid="pr-in-pq"]').inputValue()) === "");
+  await page.locator('[data-testid="pr-in-pq"]').fill("7"); await page.locator('[data-testid="pr-in-cancel"]').click(); await page.waitForTimeout(150);
+  check("Cancel on a product with no saved charges drops what was typed and un-ticks it (panel closes)", (await page.locator('[data-testid="pr-dock"]').count()) === 0 && (await page.locator('[data-testid="pr-item"] input[type=checkbox]:checked').count()) === 0);
+  await page.locator('[data-testid="pr-item"]').first().locator("input[type=checkbox]").evaluate((e) => e.click()); await page.waitForTimeout(150);
+  await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(100);
+  check("ticking it again shows an empty form (the 7 was dropped)", (await page.locator('[data-testid="pr-in-pq"]').inputValue()) === "");
   for (const [f, v] of [["pq", "4"], ["pr", "80"]]) await page.locator(`[data-testid="pr-in-${f}"]`).fill(v); // fitting quantity left blank = 0
   await page.locator('[data-testid="pr-in-save"]').click(); await page.waitForTimeout(300);
   check("saving there shows a green tick and fills the prices from the base", (await page.locator('[data-testid="pr-in-ok"]').count()) === 1 && (await page.inputValue('[data-testid="pr-retail"]')) === "10", (await page.inputValue('[data-testid="pr-retail"]')));
