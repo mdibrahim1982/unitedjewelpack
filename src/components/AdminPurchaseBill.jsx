@@ -588,6 +588,18 @@ export default function AdminPurchaseBill() {
                       ➕ {t("pb_makeNew")}
                     </button>
                   )}
+                  {product && (
+                    <>
+                      <select className="field-input pb-pick" value={product.key} data-testid="pb-change" aria-label={t("pb_changeProduct")} onChange={(e) => setRow(row.id, { key: e.target.value, newItem: false })}>
+                        {products.map((p) => (
+                          <option key={p.key} value={p.key}>{p.folderName} — {p.name}</option>
+                        ))}
+                      </select>
+                      {row.key && (
+                        <button type="button" className="link-btn" data-testid="pb-auto-match" onClick={() => setRow(row.id, { key: "" })}>{t("pb_autoMatch")}</button>
+                      )}
+                    </>
+                  )}
                   {!product && !isNew && row.name.trim() && (
                     <select className="field-input pb-pick" value="" data-testid="pb-pick" onChange={(e) => setRow(row.id, { key: e.target.value })}>
                       <option value="">{t("pb_choose")}</option>

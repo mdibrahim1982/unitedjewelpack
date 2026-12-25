@@ -800,6 +800,10 @@ const check = (name, ok, extra = "") => {
   check("an unknown item blocks Apply and offers a list to pick from", await pbl("pb-apply").isDisabled() && (await pbl("pb-pick").count()) === 1);
   await pbl("pb-pick").selectOption("ring-boxes:2"); await page.waitForTimeout(100);
   check("choosing the product from the list matches the row", await pbl("pb-apply").isEnabled());
+  await pbl("pb-change").selectOption("ring-boxes:1"); await page.waitForTimeout(100);
+  check("a matched line can be switched to another product afterwards", /Crystal Round Box/.test(await pbl("pb-match").first().innerText()) || (await pbl("pb-change").inputValue()) === "ring-boxes:1", await pbl("pb-match").first().innerText());
+  await pbl("pb-change").selectOption("ring-boxes:2"); await page.waitForTimeout(100);
+  check("…and back again, and the automatic-match link appears for a manual choice", (await pbl("pb-change").inputValue()) === "ring-boxes:2" && (await pbl("pb-auto-match").count()) === 1);
   await pbl("pb-savebase").check();
   await pbl("pb-apply").click(); await page.waitForTimeout(150); await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(400);
   const wh = await ls("ujp_wholesale_v1");
