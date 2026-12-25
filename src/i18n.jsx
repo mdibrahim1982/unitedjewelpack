@@ -191,6 +191,10 @@ const STRINGS = {
       "We'll dispatch it once we've checked availability. We really appreciate your business.",
     orderSuccessStaffBody:
       "The order for {name} was sent to the admin on WhatsApp and is now pending approval.",
+    orderSuccessAdminApproved:
+      "The order for {name} is saved and already approved — the stock is reserved. It was also sent on WhatsApp.",
+    orderSuccessAdminPending:
+      "The order for {name} is saved, but it could not be approved because there is not enough stock. It stays pending — add stock, then approve it in Orders.",
     orderSuccessRef: "Order ref: #{ref}",
     amountLabel: "Amount",
     roundOffLabel: "Round off",
@@ -804,6 +808,10 @@ const STRINGS = {
     orderSuccessThanks: "நன்றி, {name}.",
     orderSuccessBody:
       "இருப்பைச் சரிபார்த்த பிறகு உங்கள் ஆர்டர் அனுப்பி வைக்கப்படும். உங்கள் ஆதரவுக்கு மனமார்ந்த நன்றி.",
+    orderSuccessAdminApproved:
+      "{name} க்கான ஆர்டர் சேமிக்கப்பட்டு ஏற்கனவே அங்கீகரிக்கப்பட்டது — இருப்பு ஒதுக்கப்பட்டது. வாட்ஸ்அப்பிலும் அனுப்பப்பட்டது.",
+    orderSuccessAdminPending:
+      "{name} க்கான ஆர்டர் சேமிக்கப்பட்டது, ஆனால் போதிய இருப்பு இல்லாததால் அங்கீகரிக்க முடியவில்லை. அது நிலுவையில் இருக்கும் — இருப்பைச் சேர்த்து ஆர்டர்கள் பகுதியில் அங்கீகரிக்கவும்.",
     orderSuccessRef: "ஆர்டர் எண்: #{ref}",
     amountLabel: "தொகை",
     roundOffLabel: "ரவுண்ட் ஆஃப்",

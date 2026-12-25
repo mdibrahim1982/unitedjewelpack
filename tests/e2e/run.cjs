@@ -301,6 +301,20 @@ const check = (name, ok, extra = "") => {
   const rm = await lastMsg();
   check("order stores total 1100 / round-off 0.5 and the message shows them", (await orders())[0].totalValue === 1100 && (await orders())[0].roundOff === 0.5 && /Round off: \+₹0\.5/.test(rm) && /— ₹1100/.test(rm), rm);
 
+  console.log("\n13b. Admin's own orders skip the approval queue");
+  await reset({ "1": 1000 }); await role("admin"); await go("ring-boxes"); await addToCart(1, 1); await page.locator(".cart-float").click();
+  await page.locator("#cart-shopName").fill("Admin Counter Sale"); await page.locator("#cart-location").fill("Madurai"); await page.locator("#cart-mobile").fill("98765 12345");
+  await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
+  const oa = (await orders())[0];
+  check("an order placed by the admin is approved straight away and its stock is reserved", oa && oa.placedBy === "admin" && oa.status === "approved" && oa.reservedLines && oa.reservedLines.length === 1, JSON.stringify(oa && [oa.placedBy, oa.status]));
+  check("the confirmation says it is already approved", /already approved/.test(await page.locator('[data-testid="order-admin-note"]').innerText().catch(() => "")));
+  await reset({ "1": 1000 }); await role("admin"); await go("ring-boxes"); await addToCart(1, 1); await page.locator(".cart-float").click();
+  await page.evaluate((o) => localStorage.setItem("ujp_orders", JSON.stringify([o])), seedApproved("hold", "Holds all stock", [[1, 1000, "Crystal Round Box"]])); // all the stock is reserved by another order
+  await page.locator("#cart-shopName").fill("Admin No Stock"); await page.locator("#cart-location").fill("Madurai"); await page.locator("#cart-mobile").fill("98765 12345");
+  await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
+  const ob = (await orders())[0];
+  check("with no stock to reserve the admin's order stays pending and the message says why", ob && ob.status === "pending" && /not enough stock/.test(await page.locator('[data-testid="order-admin-note"]').innerText().catch(() => "")), JSON.stringify(ob && ob.status));
+
   console.log("\n14. Mock data loads and restores");
   await reset({ "1": 77 });
   await adminTab("Folders");
@@ -984,6 +998,9 @@ const check = (name, ok, extra = "") => {
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(150);
   check("the Stock section is still there", (await page.locator(".admin-inventory-table").count()) > 0);
+  check("products without a photo have an 'Add photo' button right in the Stock list", (await page.locator('[data-testid="inv-photo-add"]').count()) > 0);
+  await page.locator('[data-testid="inv-photo-add-input"]').first().setInputFiles({ name: "p.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }); await page.waitForTimeout(700);
+  check("choosing a picture there attaches it (the item now says its photo is waiting to be published)", (await page.locator('[data-testid="photo-discard"]').count()) >= 1);
   // ---- the Stock list shows one folder at a time ----
   const sections = async () => (await page.locator(".admin-inventory-table").count());
   const rowCount = () => page.locator(".admin-inventory-table tbody tr").count();

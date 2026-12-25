@@ -220,6 +220,7 @@ export default function CartModal({ onClose }) {
         ref: orderRefOf(result.id),
         name: details.shopName,
         staff: isStaff,
+        adminApproved: placedBy === "admin" ? result.approved !== false : undefined,
         waUrl: onPhone || !popup ? url : null,
       });
       if (onPhone) setTimeout(() => window.location.assign(url), 500);
@@ -299,7 +300,11 @@ export default function CartModal({ onClose }) {
           <div className="order-success" role="status">
             <div className="order-success-icon" aria-hidden="true">✅</div>
             <h3 className="order-success-title">{t("orderSuccessTitle")}</h3>
-            {notice.staff ? (
+            {notice.adminApproved !== undefined ? (
+              <p className="order-success-body" data-testid="order-admin-note">
+                {t(notice.adminApproved ? "orderSuccessAdminApproved" : "orderSuccessAdminPending", { name: notice.name })}
+              </p>
+            ) : notice.staff ? (
               <p className="order-success-body">
                 {t("orderSuccessStaffBody", { name: notice.name })}
               </p>

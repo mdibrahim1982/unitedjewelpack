@@ -6,6 +6,7 @@ import { useWholesale } from "../wholesaleStore";
 import { FORMULA_DEFAULTS, computePrices } from "../priceFormula";
 import { formulaWithCounts, chargeCountsFor, chargeKey } from "../chargeCounts";
 import { useItemCharges } from "../itemChargesStore";
+import { ItemPhotoButton } from "./PhotoTools";
 
 // One form to price many products at once. The admin types only the BASE (cost) price per
 // piece; the form works out both prices with the margin formula (priceFormula.js):
@@ -379,7 +380,7 @@ export default function AdminPricing() {
                     <td>
                       <input type="checkbox" checked={!!selected[k]} onChange={(e) => toggleRow(r, e.target.checked)} aria-label={r.photo.caption || ""} />
                     </td>
-                    <td>{r.photo.img && <img className="pr-thumb" src={r.photo.img} alt="" loading="lazy" />}</td>
+                    <td>{r.photo.img && <img className="pr-thumb" src={r.photo.img} alt="" loading="lazy" />}<ItemPhotoButton folderId={r.folderId} photo={r.photo} testId="pr-photo-add" /></td>
                     <td>
                       {r.photo.caption || "—"}
                       {!folderId && <small className="pr-folder-tag"> · {r.folderName}</small>}

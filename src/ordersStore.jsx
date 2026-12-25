@@ -167,7 +167,17 @@ export function OrdersProvider({ children }) {
 
   // Creating an order NEVER changes stock — it only records a pending request.
   // `order`: { items, lines:[{key,folderId,photoId,caption,pieces}], ...meta }
+  // An order placed by the ADMIN skips the approval queue: it is created and approved straight away
+  // (stock is reserved at once). If there is not enough stock to approve it, it stays pending and the
+  // result says so (`approved: false`), so the admin can decide.
   async function submitOrder(order) {
+    const r = await submitOrderPending(order);
+    if (!r.ok || order.placedBy !== "admin") return r;
+    const a = await approveOrder(r.id);
+    return a && a.ok ? { ...r, approved: true } : { ...r, approved: false, approveCode: a && a.code };
+  }
+
+  async function submitOrderPending(order) {
     const id = order.id || newOrderId();
     if (!USE_REMOTE) {
       const r = transactLocal((latest) => createPendingOrder(latest, { ...order, id }));

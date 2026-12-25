@@ -5,6 +5,7 @@ import { useStockLookup } from "./OrderCard";
 import { parseStock, pcToGr } from "../pricingStore";
 import ConfirmDialog from "./ConfirmDialog";
 import AdminPurchaseBill from "./AdminPurchaseBill";
+import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 
 // A per-folder table so an admin can manage stock one category at a time.
 // "Current Stock" is the running total (pieces). Admin adjusts it with a
@@ -405,7 +406,8 @@ export default function AdminInventory() {
             : t("noPhotosAdmin")}
         </p>
       ) : (
-        groupedRows.map(({ folder, items: folderItems }) => (
+        <>
+        {groupedRows.map(({ folder, items: folderItems }) => (
           <div className="admin-inventory-folder-group" key={folder.id}>
             <h3 className="admin-inventory-folder-title serif">
               {translateFolderName(lang, folder.slug, folder.name)}
@@ -456,6 +458,7 @@ export default function AdminInventory() {
                             <img src={photo.img} alt={photo.caption} />
                             <span>{photo.caption || "—"}</span>
                           </button>
+                          <ItemPhotoButton folderId={folder.id} photo={photo} testId="inv-photo-add" />
                         </td>
                         <td className="admin-inventory-col-center">
                           <div className="admin-stock-adjust">
@@ -642,7 +645,9 @@ export default function AdminInventory() {
               </table>
             </div>
           </div>
-        ))
+        ))}
+        <PhotoKitBar />
+        </>
       )}
 
       {pendingConfirm && (
