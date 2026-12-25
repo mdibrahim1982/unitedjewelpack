@@ -245,7 +245,16 @@ export default function AdminPricing() {
     e.preventDefault();
     if (busy) return;
     if (addFit && (baseText === "" || baseNum === null)) return setMessage({ type: "error", text: t("pr_errFitBase") });
-    if (!addFit && baseText === "" && retailText === "" && wholesaleText === "") return setMessage({ type: "error", text: t("pr_errEmpty") });
+    if (!addFit && baseText === "" && retailText === "" && wholesaleText === "") {
+      if (picked.length > 0) {
+        // something is ticked but nothing typed: say what is missing for it
+        const names = picked.slice(0, 3).map((r) => r.photo.caption).join(", ");
+        const noBase = picked.some((r) => !(baseOf(r.folderId, r.photo.id) > 0));
+        const noCharges = picked.some((r) => !chargeCountsFor(r.photo.caption, r.folderId));
+        return setMessage({ type: "error", text: t("pr_errTickedEmpty", { names }) + (noBase ? " " + t("pr_needBase") : "") + (noCharges ? " " + t("pr_needCharges") : "") });
+      }
+      return setMessage({ type: "error", text: t("pr_errEmpty") });
+    }
     if (!addFit && ((baseText !== "" && baseNum === null) || (retailText !== "" && retailNum === null) || (wholesaleText !== "" && wholesaleNum === null))) {
       return setMessage({ type: "error", text: t("pr_errPrice") });
     }
@@ -429,20 +438,57 @@ export default function AdminPricing() {
           <div className="pr-dock-inputs">
             <label className="pr-field">
               <span>{t("pr_base")}</span>
-              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => { setBase(e.target.value); setManualPrices(false); }} placeholder="3.75" data-testid="pr-base" />
+              <input className="field-input" inputMode="decimal" value={base} onChange={(e) => { setBase(e.target.value); setManualPrices(false); }} data-testid="pr-base" />
             </label>
             <label className="pr-field">
               <span>{t("pr_retail")}</span>
-              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => { setRetail(e.target.value); setManualPrices(true); }} placeholder="0" data-testid="pr-retail" />
+              <input className="field-input" inputMode="decimal" value={retail} onChange={(e) => { setRetail(e.target.value); setManualPrices(true); }} data-testid="pr-retail" />
             </label>
             <label className="pr-field">
               <span>{t("pr_wholesale")}</span>
-              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} placeholder="0" data-testid="pr-wholesale" />
+              <input className="field-input" inputMode="decimal" value={wholesale} onChange={(e) => { setWholesale(e.target.value); setManualPrices(true); }} data-testid="pr-wholesale" />
             </label>
           </div>
-          {addFit && picked.some((r) => !chargeCountsFor(r.photo.caption, r.folderId)) && (
-            <p className="pr-warn" data-testid="pr-nocharges">{t("pr_errNoCharges")} {picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId)).slice(0, 5).map((r) => r.photo.caption).join(", ")}</p>
-          )}
+          {picked.length > 0 && (() => {
+            // what the ticked products still need, with the charges form right here (no scrolling up)
+            const need = picked.filter((r) => !chargeCountsFor(r.photo.caption, r.folderId) || chDone[chargeKey(r.photo.caption)]);
+            const noBase = picked.filter((r) => !(baseOf(r.folderId, r.photo.id) > 0));
+            return (
+              <div className="pr-status" data-testid="pr-status">
+                {baseText === "" && noBase.length > 0 && (
+                  <p className="pr-warn" data-testid="pr-need-base">{t("pr_needBaseFor", { names: noBase.slice(0, 3).map((r) => r.photo.caption).join(", ") + (noBase.length > 3 ? " +" + (noBase.length - 3) : "") })}</p>
+                )}
+                {need.slice(0, 2).map((r) => {
+                  const k = chargeKey(r.photo.caption);
+                  const v = chValues(r);
+                  const box = (field, label) => (
+                    <label className="pr-calc-field">
+                      <span>{label}</span>
+                      <input className="field-input" inputMode="decimal" value={v[field]} data-testid={"pr-in-" + field} onChange={(e) => chSet(r, field, e.target.value)} />
+                    </label>
+                  );
+                  return (
+                    <div className="pr-inline-ch" key={k} data-testid="pr-inline-ch">
+                      <strong>{r.photo.caption}</strong>
+                      {!chargeCountsFor(r.photo.caption, r.folderId) && <small className="pr-warn" data-testid="pr-nocharges"> · {t("pr_needChargesFor")}</small>}
+                      <div className="pr-calc-grid">
+                        {box("pq", t("pr_printQty"))}
+                        {box("pr", t("pr_printRate"))}
+                        {box("fq", t("pr_fitQty"))}
+                        {box("fr", t("pr_fitRate"))}
+                      </div>
+                      <div className="pr-ch-btns">
+                        <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-in-save">{t("pr_chSave")}</button>
+                        {chDone[k] === "ok" && <span className="pr-ch-ok" role="status" data-testid="pr-in-ok">✓ {t("pr_chSavedShort")}</span>}
+                        {chDone[k] === "error" && <span className="pr-warn" role="status">✗ {t("pr_errSave")}</span>}
+                      </div>
+                    </div>
+                  );
+                })}
+                {need.length > 2 && <p className="pr-hint">{t("pr_moreNeed", { n: need.length - 2 })}</p>}
+              </div>
+            );
+          })()}
           {wholesaleAboveRetail && !addFit && <p className="pr-warn" data-testid="pr-warn">{t("pr_warnWhole")}</p>}
           {message && (
             <p className={"pr-msg " + (message.type === "ok" ? "pr-msg-ok" : "pr-msg-err")} role="status" data-testid="pr-msg">

@@ -1581,3 +1581,6 @@ header.site.banner::after{ display:none; }
 .pr-ch-btns{ display:flex; gap:8px; flex-wrap:wrap; }
 .pr-ch-btns{ align-items:center; }
 .pr-ch-ok{ color:#15803d; font-weight:700; }
+.pr-dock{ max-height:70vh; overflow-y:auto; }
+.pr-inline-ch{ border-top:1px dashed #e5b8be; padding:6px 0; }
+.pr-status .pr-hint{ margin:4px 0; }
