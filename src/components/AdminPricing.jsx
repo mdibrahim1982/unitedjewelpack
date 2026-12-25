@@ -274,7 +274,8 @@ export default function AdminPricing() {
         const pick = (c, k) => (roundIt ? c[k + "Rounded"] : Math.round(c[k] * 100) / 100);
         plan.forEach((x) => updatePrice(x.r.folderId, x.r.photo.id, pick(x.c, "retail")));
         const res = await setWholesaleMany(plan.map((x) => ({ folderId: x.r.folderId, photoId: x.r.photo.id, price: pick(x.c, "wholesale"), base: x.b })));
-        setMessage(res && res.ok ? { type: "ok", text: t("pr_appliedFit", { n: plan.length }) } : { type: "error", text: t("pr_errSave") });
+        if (res && res.ok) { clearSelection(); setMessage({ type: "ok", text: t("pr_appliedFit", { n: plan.length }) }); } // done: un-tick and hide the bottom panel
+        else setMessage({ type: "error", text: t("pr_errSave") });
         return;
       }
       if (retailNum !== null) picked.forEach((r) => updatePrice(r.folderId, r.photo.id, retailNum));
@@ -290,6 +291,7 @@ export default function AdminPricing() {
         );
         ok = !!(res && res.ok);
       }
+      if (ok) clearSelection(); // done: un-tick and hide the bottom panel (the message below stays)
       setMessage(
         ok
           ? {
