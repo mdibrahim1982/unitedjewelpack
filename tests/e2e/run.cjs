@@ -522,6 +522,14 @@ const check = (name, ok, extra = "") => {
   await page.fill('[data-testid="pr-base"]', "3.75"); await page.waitForTimeout(150);
   check("a ticked product with no saved printing & fitting charges is flagged, and no price is guessed", (await page.locator('[data-testid="pr-nocharges"]').count()) === 1 && (await page.inputValue('[data-testid="pr-retail"]')) === "", (await page.locator('[data-testid="pr-nocharges"]').count()) + " / retail=" + (await page.inputValue('[data-testid="pr-retail"]')));
   check("products with no base price or no printing & fitting charges have a red outline (and a legend explains it)", (await page.locator('[data-testid="pr-item"][data-missing="true"]').count()) > 0 && (await page.locator('[data-testid="pr-legend"]').count()) === 1);
+  const png2 = { name: "n.png", mimeType: "image/png", buffer: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") };
+  const firstRow = page.locator('[data-testid="pr-item"]').first();
+  const imgBefore = await firstRow.locator("img.pr-thumb").getAttribute("src");
+  check("a product that already has a photo offers 'Change photo' in the Prices tab", (await firstRow.locator('[data-testid="pr-photo-add"]').count()) === 1);
+  await firstRow.locator('[data-testid="pr-photo-add-input"]').setInputFiles(png2); await page.waitForTimeout(700);
+  check("the new picture replaces the old one (and can be discarded)", (await firstRow.locator("img.pr-thumb").getAttribute("src")) !== imgBefore && (await firstRow.locator('[data-testid="photo-discard"]').count()) === 1);
+  await firstRow.locator('[data-testid="photo-discard"]').click(); await page.waitForTimeout(200);
+  check("discarding brings the old picture back", (await firstRow.locator("img.pr-thumb").getAttribute("src")) === imgBefore);
   check("Base, Retail and Wholesale boxes show a grey 0 as their hint", (await Promise.all(["pr-base", "pr-retail", "pr-wholesale"].map((id) => page.locator(`[data-testid="${id}"]`).getAttribute("placeholder")))).every((x) => x === "0"));
   const bad = (id) => page.locator(`[data-testid="${id}"]`).evaluate((e) => e.classList.contains("field-bad"));
   check("empty mandatory boxes (printing quantity, ₹ each) are highlighted red; the optional fitting quantity is not", (await bad("pr-in-pq")) && (await bad("pr-in-pr")) && !(await bad("pr-in-fq")) && !(await bad("pr-base")));
@@ -924,10 +932,10 @@ const check = (name, ok, extra = "") => {
   await page.locator(".admin-folder-item", { hasText: "Ring Boxes" }).first().click(); await page.waitForTimeout(300);
   const noPhotoCard = page.locator(".admin-photo-card", { hasText: "Brand New Ring Box" });
   check("a no-photo item shows an Add photo button in the Folders tab", (await noPhotoCard.locator('[data-testid="photo-add"]').count()) === 1);
-  check("an item that already has a photo has no Add photo button", (await page.locator('[data-testid="photo-add"]').count()) === 1);
+  check("an item that already has a photo has the camera button too, so an old photo can be changed (just a camera picture, no words)", (await page.locator('[data-testid="photo-add"]').count()) > 1 && (await noPhotoCard.locator('[data-testid="photo-add"]').innerText()).trim() === "📷");
   await noPhotoCard.locator('[data-testid="photo-add-input"]').setInputFiles({ name: "my shot.png", mimeType: "image/png", buffer: PNG }); await page.waitForTimeout(600);
   check("the picked photo replaces the name card on this device", /^data:image\/jpeg/.test(await noPhotoCard.locator("img").first().getAttribute("src")));
-  check("the button now says Change photo and a download for the photo files appears", /Change photo/.test(await noPhotoCard.locator('[data-testid="photo-add"]').innerText()) && (await page.locator('[data-testid="photo-kit"]').count()) === 1);
+  check("the button now means Change photo and a download for the photo files appears", /Change photo/.test(await noPhotoCard.locator('[data-testid="photo-add"]').getAttribute("aria-label")) && (await page.locator('[data-testid="photo-kit"]').count()) === 1);
   check("asks for a GitHub token before it can save to GitHub", (await page.locator('[data-testid="photo-token"]').count()) === 1 && (await page.locator('[data-testid="photo-git-save"]').count()) === 0);
   const ghCalls = [];
   await page.route("https://api.github.com/**", async (route) => {

@@ -72,10 +72,12 @@ ${lines.join("\n")}
 export function pendingFiles(pending, shipped = PHOTO_FILES) {
   const out = {};
   for (const [key, p] of Object.entries(pending)) {
-    if (shipped[key] || !p || !p.dataUrl) continue;
+    if (!p || !p.dataUrl) continue;
+    const path = `/assets/folders/${p.folderSlug}/${p.fileName}`;
+    if (shipped[key] === path) continue; // this very file is already published
     const bytes = bytesFromDataUrl(p.dataUrl);
     if (!bytes) continue;
-    out[key] = { path: `/assets/folders/${p.folderSlug}/${p.fileName}`, bytes };
+    out[key] = { path, bytes };
   }
   return out;
 }

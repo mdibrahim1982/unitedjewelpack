@@ -11,7 +11,8 @@ export function ItemPhotoButton({ folderId, photo, testId = "photo-add" }) {
   const { setItemPhoto, discardPendingPhoto } = usePhotoStore();
   const ref = useRef(null);
   const [msg, setMsg] = useState("");
-  if (!photo || !(photo.noPhoto || photo.photoPending)) return null;
+  // any product can get a new picture (not the deleted ones in the backup folders)
+  if (!photo || String(folderId).startsWith("backup-")) return null;
 
   async function pick(e) {
     const file = e.target.files && e.target.files[0];
@@ -23,12 +24,12 @@ export function ItemPhotoButton({ folderId, photo, testId = "photo-add" }) {
 
   return (
     <span className="ph-tool" onClick={(e) => e.stopPropagation()}>
-      <button type="button" className="btn btn-ghost btn-sm" data-testid={testId} onClick={() => ref.current && ref.current.click()}>
-        {photo.photoPending ? t("ph_change") : t("ph_add")}
+      <button type="button" className="btn btn-ghost btn-sm ph-cam" data-testid={testId} onClick={() => ref.current && ref.current.click()} title={photo.noPhoto || photo.photoPending ? (photo.photoPending ? t("ph_change") : t("ph_add")) : t("ph_change")} aria-label={photo.noPhoto && !photo.photoPending ? t("ph_add") : t("ph_change")}>
+        <span aria-hidden="true">📷</span>
       </button>
       {photo.photoPending && (
-        <button type="button" className="link-btn" data-testid="photo-discard" onClick={() => discardPendingPhoto(folderId, photo.id)}>
-          {t("ph_discard")}
+        <button type="button" className="link-btn ph-x" data-testid="photo-discard" title={t("ph_discard")} aria-label={t("ph_discard")} onClick={() => discardPendingPhoto(folderId, photo.id)}>
+          ✕
         </button>
       )}
       <input ref={ref} type="file" accept="image/*" hidden data-testid={`${testId}-input`} onChange={pick} />
@@ -46,8 +47,9 @@ export function PhotoKitBar() {
   const [draft, setDraft] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
-  const open = Object.keys(pendingPhotos).filter((k) => !PHOTO_FILES[k] && !pendingPhotos[k].saved);
-  const saved = Object.keys(pendingPhotos).filter((k) => !PHOTO_FILES[k] && pendingPhotos[k].saved);
+  const published = (k) => PHOTO_FILES[k] === `/assets/folders/${pendingPhotos[k].folderSlug}/${pendingPhotos[k].fileName}`;
+  const open = Object.keys(pendingPhotos).filter((k) => !published(k) && !pendingPhotos[k].saved);
+  const saved = Object.keys(pendingPhotos).filter((k) => !published(k) && pendingPhotos[k].saved);
   if (open.length === 0 && saved.length === 0 && !msg) return null;
 
   function download() {

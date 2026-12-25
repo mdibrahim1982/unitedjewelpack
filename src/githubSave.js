@@ -25,7 +25,7 @@ const utf8ToB64 = (s) => { let bin = ""; for (const b of new TextEncoder().encod
 
 // pending: { key: { folderSlug, fileName, dataUrl } } → { ok, count } or { ok:false, code }
 export async function saveToGitHub(pending, { token, fetchImpl = fetch, repo = GH_REPO, branch = GH_BRANCH, shipped = PHOTO_FILES } = {}) {
-  const items = Object.entries(pending).filter(([k, p]) => !shipped[k] && p && p.dataUrl);
+  const items = Object.entries(pending).filter(([k, p]) => p && p.dataUrl && shipped[k] !== `/assets/folders/${p.folderSlug}/${p.fileName}`);
   if (items.length === 0) return { ok: false, code: "nothing" };
   if (!token) return { ok: false, code: "no_token" };
   const base = `https://api.github.com/repos/${repo}`;

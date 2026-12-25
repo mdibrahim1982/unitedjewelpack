@@ -173,12 +173,16 @@ export function PhotoStoreProvider({ children }) {
         // …unless its picture file has been added to the project (src/photoFiles.js) or the admin
         // picked one on this device that is not published yet.
         const key = `${f.id}:${raw.id}`;
-        const shipped = raw.noPhoto && !raw.img ? PHOTO_FILES[key] : null;
-        const waiting = raw.noPhoto && !raw.img && !shipped ? pendingPhotos[key] : null;
-        const p = shipped
-          ? { ...raw, img: shipped, noPhoto: false }
-          : waiting
+        // a picture file added to the project (src/photoFiles.js), or one picked on this device that is
+        // not published yet, wins over the item's original picture (this is how a photo is replaced)
+        const shipped = PHOTO_FILES[key] || null;
+        const pend = pendingPhotos[key] || null;
+        // a picture picked here counts as "waiting" until its file is the one the site serves
+        const waiting = pend && shipped !== `/assets/folders/${pend.folderSlug}/${pend.fileName}` ? pend : null;
+        const p = waiting
           ? { ...raw, img: waiting.dataUrl, photoPending: true }
+          : shipped
+          ? { ...raw, img: shipped, noPhoto: false }
           : raw.noPhoto && !raw.img
           ? { ...raw, img: noPhotoImage(raw.caption) }
           : raw;
@@ -303,7 +307,7 @@ export function PhotoStoreProvider({ children }) {
         photoId,
         folderSlug: folder.slug,
         caption: photo.caption || "",
-        fileName: photoFileName(photo.caption, photoId),
+        fileName: photoFileName(photo.caption, photo.noPhoto ? photoId : photoId + Date.now().toString(36)), // a replacement gets a new file name, so no old copy is shown from the cache
         dataUrl,
       },
     };
