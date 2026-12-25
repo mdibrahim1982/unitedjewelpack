@@ -13,7 +13,7 @@ import {
   parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
 import { guessFolder, readFolderMemory, rememberFolder } from "../folderGuess";
-import { readFittingTable, saveFittingTable, fittingFor, baseWithFitting, deriveFromBill, mergeTables } from "../fittingCharges";
+import { isFittingName, readFittingTable, saveFittingTable, fittingFor, baseWithFitting, deriveFromBill, mergeTables } from "../fittingCharges";
 import { ItemPhotoButton, PhotoKitBar } from "./PhotoTools";
 import ConfirmDialog from "./ConfirmDialog";
 
@@ -295,6 +295,9 @@ export default function AdminPurchaseBill({ onClose }) {
   };
   const folderName = (id) => products.find((p) => p.folderId === id)?.folderName || publicFolders.find((f) => f.id === id)?.name || id;
 
+  // lines that are charges, not goods: “… Fitting”, packing, transport, bundle… They count in the bill total but add no stock.
+  const isChargeLine = (name) => isFittingName(name) || /\b(packing|transport|freight|courier|bundle|carriage)\b/i.test(String(name || ""));
+
   // per row: which product it goes to, and whether its figures are right
   const analysed = rows.map((r) => {
     const m = matchProduct(r.name, products);
@@ -311,19 +314,20 @@ export default function AdminPurchaseBill({ onClose }) {
     });
     const rowFolder = product ? product.folderId : newFolder;
     const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.printRate, r.fitCount, r.printRate);
-    return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check };
+    return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check, isFit: isChargeLine(r.name), ...(isChargeLine(r.name) ? { errors: check.errors.filter((e) => e !== "rate" && e !== "qty") } : {}) }; // a charge line needs only its amount
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
   const problems = [];
   if (noNumber) problems.push(t("pb_errBillHead"));
   if (filled.length === 0) problems.push(t("pb_errNoRows"));
-  if (filled.some((a) => !a.product && !a.isNew)) problems.push(t("pb_errUnmatched"));
+  if (filled.some((a) => !a.isFit && !a.product && !a.isNew)) problems.push(t("pb_errUnmatched"));
   if (filled.some((a) => a.needCounts)) problems.push(t("pb_errCounts"));
   if (filled.some((a) => a.errors.length)) problems.push(t("pb_errFigures"));
   if (!totalMatches(filled.map((a) => a.row), printedTotal)) problems.push(t("pb_errTotal", { sum: money(sumAmounts(filled.map((a) => a.row))) }));
   const canApply = problems.length === 0 && !busy;
-  const totalPieces = filled.reduce((s, a) => s + toPieces(a.row.qty, qtyUnit), 0);
+  const stockRows = filled.filter((a) => !a.isFit); // “… Fitting” lines are charges (they count in the total, but add no stock)
+  const totalPieces = stockRows.reduce((s, a) => s + toPieces(a.row.qty, qtyUnit), 0);
   const sum = sumAmounts(filled.map((a) => a.row));
 
   async function apply() {
@@ -356,7 +360,7 @@ export default function AdminPurchaseBill({ onClose }) {
       billNo: billNo.trim(),
       billDate,
       total: sum,
-      rows: filled.map((a) => ({
+      rows: stockRows.map((a) => ({
         key: a.product ? a.product.key : created.get(createdKey(a)),
         name: a.product ? a.product.name : a.row.name.trim(),
         pieces: toPieces(a.row.qty, qtyUnit),
@@ -386,7 +390,7 @@ export default function AdminPurchaseBill({ onClose }) {
       );
     }
     setMadeItems([...created.values()].map((k) => { const i = k.indexOf(":"); return { folderId: k.slice(0, i), photoId: k.slice(i + 1) }; }));
-    setMessage({ kind: "ok", text: t("pb_applied", { n: filled.length, pcs: totalPieces }) + (created.size ? " " + t("pb_appliedNew", { n: created.size }) : "") });
+    setMessage({ kind: "ok", text: t("pb_applied", { n: stockRows.length, pcs: totalPieces }) + (created.size ? " " + t("pb_appliedNew", { n: created.size }) : "") });
     setRows([newRow()]);
     setBillNo("");
     setPrintedTotal("");
@@ -494,7 +498,7 @@ export default function AdminPurchaseBill({ onClose }) {
                 setRows((prev) =>
                   prev.map((r) => {
                     const a = analysed.find((x) => x.row.id === r.id);
-                    return a && !a.product && !a.isNew && r.name.trim().length >= 2 && a.match.status !== "ambiguous" ? { ...r, newItem: true } : r;
+                    return a && !a.isFit && !a.product && !a.isNew && r.name.trim().length >= 2 && a.match.status !== "ambiguous" ? { ...r, newItem: true } : r;
                   })
                 )
               }
@@ -503,7 +507,7 @@ export default function AdminPurchaseBill({ onClose }) {
             </button>
           )}
           <ul className="pb-rows">
-            {analysed.map(({ row, match, product, isNew, newFolder, errors, warnings }, i) => (
+            {analysed.map(({ row, match, product, isNew, newFolder, errors, warnings, isFit }, i) => (
               <li className="pb-row" key={row.id} data-testid="pb-row">
                 <div className="pb-row-top">
                   <span className="pb-row-no">{i + 1}</span>
@@ -586,7 +590,9 @@ export default function AdminPurchaseBill({ onClose }) {
                   </div>
                 )}
                 <div className="pb-match" data-testid="pb-match">
-                  {product ? (
+                  {isFit ? (
+                    <span className="pb-ok" data-testid="pb-fitline">🧵 {t("pb_fitLine")}</span>
+                  ) : product ? (
                     <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}</span>
                   ) : isNew ? (
                     <span className="pb-ok" data-testid="pb-new">
@@ -617,7 +623,7 @@ export default function AdminPurchaseBill({ onClose }) {
                       )}
                     </span>
                   ) : null}
-                  {!product && !isNew && row.name.trim().length >= 2 && match.status !== "ambiguous" && (
+                  {!isFit && !product && !isNew && row.name.trim().length >= 2 && match.status !== "ambiguous" && (
                     <button type="button" className="btn btn-ghost btn-sm pb-newbtn" data-testid="pb-make-new" onClick={() => setRow(row.id, { newItem: true })}>
                       ➕ {t("pb_makeNew")}
                     </button>
@@ -634,7 +640,7 @@ export default function AdminPurchaseBill({ onClose }) {
                       )}
                     </>
                   )}
-                  {!product && !isNew && (
+                  {!isFit && !product && !isNew && (
                     <select className="field-input pb-pick" value="" data-testid="pb-pick" onChange={(e) => { const p = byKey.get(e.target.value); setRow(row.id, { key: e.target.value, ...(p && !row.name.trim() ? { name: p.name } : {}) }); }}>
                       <option value="">{t("pb_choose")}</option>
                       {(match.status === "ambiguous" ? match.candidates : products).map((p) => (

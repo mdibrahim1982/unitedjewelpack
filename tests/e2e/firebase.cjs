@@ -403,26 +403,26 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await pbf("pb-make-all-new").click(); await page.waitForTimeout(150);
   // the fitting lines are not in the item sheet: type their counts (1 + 0); the other items come from the sheet
   for (const el of await pbf("pb-printcount").all()) await el.fill("1"); for (const el of await pbf("pb-printrate").all()) await el.fill("80"); for (const el of await pbf("pb-fitcount").all()) await el.fill("0"); await page.waitForTimeout(200);
-  check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 17 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
+  check("one tap makes all 15 real items new (the 2 fitting lines are charges); every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 15 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.locator(".pb-ok", { hasText: "Done" }).first().waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);
   const all2 = await dump();
   const bill426 = all2["purchaseBills/2026-12-19_426"]?.data;
-  check("bill 426 is recorded: 17 rows, ₹66054, 153 GR = 22032 pieces", bill426 && bill426.rows.length === 17 && bill426.total === 66054 && bill426.rows.reduce((n, r) => n + r.pieces, 0) === 22032, JSON.stringify(bill426 && bill426.total));
+  check("bill 426 is recorded: 15 rows (fitting lines are charges), total ₹66054, 95 GR = 13680 pieces", bill426 && bill426.rows.length === 15 && bill426.total === 66054 && bill426.rows.reduce((n, r) => n + r.pieces, 0) === 13680, JSON.stringify(bill426 && bill426.total));
   const newItems = Object.entries(all2).filter(([k]) => k.startsWith("catalog/")).flatMap(([k, v]) => ((v.data || {}).added || []).filter((x) => x.noPhoto).map((x) => ({ ...x, _f: k.slice(8) }))); // new items sit in the folder worked out from their names
-  check("17 more products exist without photos, each with stock in Firestore", newItems.length === 18 && newItems.every((x) => all2[`inventory/${x._f}:${x.id}`] && all2[`inventory/${x._f}:${x.id}`].data.physical > 0));
+  check("15 more products exist without photos, each with stock in Firestore", newItems.length === 16 && newItems.every((x) => all2[`inventory/${x._f}:${x.id}`] && all2[`inventory/${x._f}:${x.id}`].data.physical > 0));
   check("e.g. N. Inox 1X4 Cream got 432 pcs (3 GR) and base ₹19.75 per piece (18 bill rate + 1.75 fitting: the bill's own Inox 1X4 Fitting line is 250 per GR)", (() => { const it = newItems.find((x) => x.caption === "N. Inox 1X4 Cream"); return it && all2[`inventory/${it._f}:${it.id}`].data.physical === 432 && all2[`wholesalePrices/${it._f}:${it.id}`].data.base === 19.75; })());
-  check("Flower Zero Blue: 320 per GR = 2.22 + Zero fitting 40 per GR (0.30) = base 2.52; the Fitting lines themselves get no fitting; Jazz Kamal Red keeps 4.95", (() => { const g = (c) => { const it = newItems.find((x) => x.caption === c); return it && all2[`wholesalePrices/${it._f}:${it.id}`].data.base; }; return g("Flower Zero Blue") === 2.52 && g("Zero Fitting") === 0.28 && g("Jazz Kamal Red") === 4.95; })());
+  check("Flower Zero Blue: 320 per GR = 2.22 + Zero fitting 40 per GR (0.30) = base 2.52; the Fitting lines are charges and no item is made from them; Jazz Kamal Red keeps 4.95", (() => { const g = (c) => { const it = newItems.find((x) => x.caption === c); return it && all2[`wholesalePrices/${it._f}:${it.id}`].data.base; }; return g("Flower Zero Blue") === 2.52 && g("Zero Fitting") === undefined && g("Jazz Kamal Red") === 4.95; })());
   // ---- delete the bill and roll the stock back (one transaction) ----
   await page.locator('[data-testid="pb-rollback"]').first().click(); await page.waitForTimeout(200);
-  check("the delete dialog offers to also move the 17 items the bill created to Backup (ticked)", /17 item/.test(await page.locator('[data-testid="pb-also-items"]').innerText()) && await page.locator('[data-testid="pb-also-items"] input').isChecked());
+  check("the delete dialog offers to also move the 15 items the bill created to Backup (ticked)", /15 item/.test(await page.locator('[data-testid="pb-also-items"]').innerText()) && await page.locator('[data-testid="pb-also-items"] input').isChecked());
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const all3 = await dump();
   const madeIds = bill426.rows.map((r) => r.key.split(":")[1]).filter((id) => id.startsWith("new-"));
   const inPublic = Object.entries(all3).filter(([k]) => k.startsWith("catalog/")).flatMap(([, v]) => (v.data.added || []).map((x) => x.id));
   const inBackup = Object.entries(all3).filter(([k]) => k.startsWith("catalogBackup/")).flatMap(([, v]) => v.data.added || []);
-  check("the 17 items created by the bill are no longer in the folders and sit in Backup instead, still as no-photo items", madeIds.length === 17 && madeIds.every((id) => !inPublic.includes(id)) && inBackup.filter((x) => x.noPhoto === true && x.img === "").length === 17, JSON.stringify([inPublic.length, inBackup.length]));
-  check("rolling bill 426 back deletes the bill document and takes all 22032 pieces out again", !all3["purchaseBills/2026-12-19_426"] && bill426.rows.every((r) => all3[`inventory/${r.key}`].data.physical === 0), Object.keys(all3).filter((k) => k.startsWith("purchaseBills")).join(","));
+  check("the 15 items created by the bill are no longer in the folders and sit in Backup instead, still as no-photo items", madeIds.length === 15 && madeIds.every((id) => !inPublic.includes(id)) && inBackup.filter((x) => x.noPhoto === true && x.img === "").length === 15, JSON.stringify([inPublic.length, inBackup.length]));
+  check("rolling bill 426 back deletes the bill document and takes all 13680 pieces out again", !all3["purchaseBills/2026-12-19_426"] && bill426.rows.every((r) => all3[`inventory/${r.key}`].data.physical === 0), Object.keys(all3).filter((k) => k.startsWith("purchaseBills")).join(","));
   // ---- start from zero: every item's physical stock goes to what approved orders reserve (0 if none) ----
   await page.locator('[data-testid="inv-stock"]').click(); await page.waitForTimeout(500);
   const stockBefore = Object.entries(await dump()).filter(([k, v]) => k.startsWith("inventory/") && !k.startsWith("inventory/backup-") && v.data.physical > 0).length;

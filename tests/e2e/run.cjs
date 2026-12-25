@@ -949,16 +949,23 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-make-all-new").click(); await page.waitForTimeout(150);
   // the fitting lines are not in the item sheet: type their counts (1 + 0); the other items come from the sheet
   for (const el of await pbl("pb-printcount").all()) await el.fill("1"); for (const el of await pbl("pb-printrate").all()) await el.fill("80"); for (const el of await pbl("pb-fitcount").all()) await el.fill("0"); await page.waitForTimeout(200);
-  check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbl("pb-new").count()) === 17 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());
+  check("one tap makes all 15 real items new (the 2 fitting lines are charges, not items); every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches (fitting lines count in it)", (await pbl("pb-new").count()) === 15 && (await pbl("pb-fitline").count()) === 2 && (await pbl("pb-error").count()) === 0 && await pbl("pb-apply").isEnabled());
+  // a packing / bundle line is also a charge: counted in the total, no stock
+  await pbl("pb-add-row").click(); await page.waitForTimeout(100);
+  await pbl("pb-name").last().fill("Packing & Transport"); await pbl("pb-qty").last().fill("15"); await pbl("pb-rate").last().fill(""); await pbl("pb-amount").last().fill("1800"); await page.waitForTimeout(150);
+  check("a Packing & Transport line is a charge line too (shown as such, adds no stock)", (await pbl("pb-fitline").count()) === 3);
+  await pbl("pb-printed").fill("67854"); await page.waitForTimeout(150);
+  check("charge lines are counted in the total: 66054 + 1800 = 67854 is accepted", !(await pbl("pb-error").count()) && /67,854/.test(await pbl("pb-sum").innerText()), await pbl("pb-sum").innerText());
+  await pbl("pb-name").last().fill(""); await pbl("pb-qty").last().fill(""); await pbl("pb-amount").last().fill(""); await page.locator(".pb-remove").last().click(); await pbl("pb-printed").fill("66054"); await page.waitForTimeout(150);
   const folderOpts = await pbl("pb-rowfolder").first().locator("option").evaluateAll((o) => o.map((x) => x.value));
   check("the folder beside each new item is worked out from its name (N. Inox 1X4 Red → Set Boxes)", (await pbl("pb-rowfolder").first().inputValue()) === "set-boxes");
-  check("every new item has its own folder choice next to it", (await pbl("pb-rowfolder").count()) === 17 && folderOpts.length >= 2);
+  check("every new item has its own folder choice next to it", (await pbl("pb-rowfolder").count()) === 15 && folderOpts.length >= 2);
   await pbl("pb-rowfolder").nth(3).selectOption(folderOpts[1]); // N. Inox 1X4 Cream → another folder
   await pbl("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(2500);
   const pAll = await patches();
   const tvlItems = Object.values(pAll).flatMap((f) => f.added || []).filter((a) => a.noPhoto);
-  check("17 products without photos were created with stock: 153 GR × 144 = 22032 pieces in total", tvlItems.filter((a) => a.caption !== "Brand New Ring Box").length === 17 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box").reduce((n, a) => n + a.stock, 0) === 22032);
+  check("15 products without photos were created with stock: 95 GR × 144 = 13680 pieces in total (the fitting lines add no stock)", tvlItems.filter((a) => a.caption !== "Brand New Ring Box").length === 15 && tvlItems.filter((a) => a.caption !== "Brand New Ring Box").reduce((n, a) => n + a.stock, 0) === 13680);
   check("e.g. N. Inox 1X4 Cream has 432 pieces (3 GR) and a price", (() => { const it = tvlItems.find((a) => a.caption === "N. Inox 1X4 Cream"); return it && it.stock === 432 && it.price > 0; })());
   check("each item went to its folder: Cream to the one picked by hand, N. Inox 1X4 Red to Set Boxes (worked out from '1X4')", ((pAll[folderOpts[1]] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Cream") && ((pAll["set-boxes"] || {}).added || []).some((a) => a.caption === "N. Inox 1X4 Red"));
   check("the bill is listed as applied", /426/.test(await pbl("pb-history").innerText()));
