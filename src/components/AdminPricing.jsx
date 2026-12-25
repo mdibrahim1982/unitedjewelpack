@@ -187,13 +187,15 @@ export default function AdminPricing() {
     if (chEdit[k]) return chEdit[k];
     const c = chargeCountsFor(r.photo.caption, r.folderId);
     const f = (v) => (v === undefined || v === null ? "" : String(v));
-    return c ? { pq: f(c.print), pr: f(c.printRate), fq: f(c.fit), fr: f(c.fittingRate) } : { pq: "", pr: "", fq: "", fr: "" };
+    if (!c) return { pq: "", pr: "", fq: "", fr: "" };
+    const rate = c.print > 0 || !c.fit ? c.printRate : c.fittingRate; // one shared ₹ each for printing and fitting
+    return { pq: f(c.print), pr: f(rate), fq: f(c.fit), fr: f(rate) };
   };
   const chSet = (r, field, v) => {
     setChDone((m) => { const n = { ...m }; delete n[chargeKey(r.photo.caption)]; return n; });
     chSetValue(r, field, v);
   };
-  const chSetValue = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v } }));
+  const chSetValue = (r, field, v) => setChEdit((m) => ({ ...m, [chargeKey(r.photo.caption)]: { ...chValues(r), [field]: v, ...(field === "pr" ? { fr: v } : {}) } }));
   async function chSave(r) {
     const res = await saveCharges(r.photo.caption, chValues(r));
     setChDone((m) => ({ ...m, [chargeKey(r.photo.caption)]: res.ok ? "ok" : "error" }));
@@ -369,9 +371,8 @@ export default function AdminPricing() {
                 <strong>{r.photo.caption}{savedCharges[k] ? <small> · {t("pr_chEdited")}</small> : null}{!chargeCountsFor(r.photo.caption, r.folderId) && !chEdit[k] ? <small className="pr-warn"> · {t("pr_chBlank")}</small> : null}</strong>
                 <div className="pr-calc-grid">
                   {input("pq", t("pr_printQty"))}
-                  {input("pr", t("pr_printRate"))}
                   {input("fq", t("pr_fitQty"))}
-                  {input("fr", t("pr_fitRate"))}
+                  {input("pr", t("pr_eachRate"))}
                 </div>
                 <div className="pr-ch-btns">
                   <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-ch-save">{t("pr_chSave")}</button>
@@ -473,9 +474,8 @@ export default function AdminPricing() {
                       {!chargeCountsFor(r.photo.caption, r.folderId) && <small className="pr-warn" data-testid="pr-nocharges"> · {t("pr_needChargesFor")}</small>}
                       <div className="pr-calc-grid">
                         {box("pq", t("pr_printQty"))}
-                        {box("pr", t("pr_printRate"))}
                         {box("fq", t("pr_fitQty"))}
-                        {box("fr", t("pr_fitRate"))}
+                        {box("pr", t("pr_eachRate"))}
                       </div>
                       <div className="pr-ch-btns">
                         <button type="button" className="btn btn-solid btn-sm" onClick={() => chSave(r)} data-testid="pr-in-save">{t("pr_chSave")}</button>

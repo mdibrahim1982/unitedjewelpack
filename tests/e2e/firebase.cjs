@@ -215,7 +215,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
     if (await page.locator('[data-testid="pr-ch-more"]').count()) await page.locator('[data-testid="pr-ch-more"]').click();
     for (const row of await page.locator('[data-testid="pr-ch-row"]').all()) {
       if ((await row.locator('[data-testid="pr-ch-pq"]').inputValue()) !== "") continue;
-      for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"], ["fr", "0"]]) await row.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
+      for (const [f, v] of [["pq", "4"], ["pr", "80"], ["fq", "0"]]) await row.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
       await row.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(150);
     }
     await page.waitForTimeout(150);
@@ -233,16 +233,16 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   if (!(await page.locator('[data-testid="pr-charges"]').evaluate((d) => d.open))) await page.locator('[data-testid="pr-charges"] summary').click();
   const chRow = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
   check("Crystal Round Box (blank in the sheet) shows the charges saved for it a moment ago: 4, 80, 0, 0", (await chRow.locator('[data-testid="pr-ch-pq"]').inputValue()) === "4" && (await chRow.locator('[data-testid="pr-ch-fq"]').inputValue()) === "0" && !!(await doc("itemCharges/crystalroundbox")));
-  for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"], ["fr", "40"]]) await chRow.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
+  for (const [f, v] of [["pq", "3"], ["pr", "80"], ["fq", "2"]]) await chRow.locator(`[data-testid="pr-ch-${f}"]`).fill(v);
   await chRow.locator('[data-testid="pr-ch-save"]').click(); await page.waitForTimeout(700);
   check("a green tick \"Saved\" appears next to the Save button", (await chRow.locator('[data-testid="pr-ch-ok"]').count()) === 1);
   const chDoc = await doc("itemCharges/crystalroundbox");
-  check("saving writes itemCharges/<name key> with the four numbers", chDoc && chDoc.name === "Crystal Round Box" && chDoc.pq === 3 && chDoc.pr === 80 && chDoc.fq === 2 && chDoc.fr === 40, JSON.stringify(chDoc));
+  check("saving writes itemCharges/<name key> with the four numbers", chDoc && chDoc.name === "Crystal Round Box" && chDoc.pq === 3 && chDoc.pr === 80 && chDoc.fq === 2 && chDoc.fr === 80, JSON.stringify(chDoc));
   await page.reload(); await page.waitForTimeout(700);
   await adminTab("Prices"); await page.selectOption('[data-testid="pr-folder"]', "ring-boxes"); await page.waitForTimeout(300);
   if (!(await page.locator('[data-testid="pr-charges"]').evaluate((d) => d.open))) await page.locator('[data-testid="pr-charges"] summary').click();
   const chRow2 = page.locator('[data-testid="pr-ch-row"]', { hasText: "Crystal Round Box" }).first();
-  check("after a reload the saved charges are shown again (live from Firestore)", (await chRow2.locator('[data-testid="pr-ch-pq"]').inputValue()) === "3" && (await chRow2.locator('[data-testid="pr-ch-fr"]').inputValue()) === "40");
+  check("after a reload the saved charges are shown again (live from Firestore)", (await chRow2.locator('[data-testid="pr-ch-pq"]').inputValue()) === "3" && (await chRow2.locator('[data-testid="pr-ch-pr"]').inputValue()) === "80");
   await chRow2.locator('[data-testid="pr-ch-reset"]').click(); await page.waitForTimeout(700);
   check("reset deletes the saved document", (await doc("itemCharges/crystalroundbox")) === undefined);
   await page.evaluate(() => { sessionStorage.clear(); });
@@ -376,7 +376,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await pbf("pb-name").first().fill("Brand New Box");
   await pbf("pb-qty").first().fill("1"); await pbf("pb-rate").first().fill("540"); await pbf("pb-amount").first().fill("540");
   await pbf("pb-make-new").click(); await page.waitForTimeout(100);
-  await pbf("pb-printcount").fill("2"); await pbf("pb-printrate").fill("80"); await pbf("pb-fitcount").fill("2"); await pbf("pb-fitrate").fill("80"); await page.waitForTimeout(150); // not in the sheet: type its counts
+  await pbf("pb-printcount").fill("2"); await pbf("pb-printrate").fill("80"); await pbf("pb-fitcount").fill("2"); await page.waitForTimeout(150); // not in the sheet: type its counts
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.waitForTimeout(900);
   const all = await dump();
@@ -393,7 +393,7 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   check("nothing is applied until the items are matched", await pbf("pb-apply").isDisabled() && (await pbf("pb-make-all-new").count()) === 1);
   await pbf("pb-make-all-new").click(); await page.waitForTimeout(150);
   // the fitting lines are not in the item sheet: type their counts (1 + 0); the other items come from the sheet
-  for (const el of await pbf("pb-printcount").all()) await el.fill("1"); for (const el of await pbf("pb-printrate").all()) await el.fill("80"); for (const el of await pbf("pb-fitcount").all()) await el.fill("0"); for (const el of await pbf("pb-fitrate").all()) await el.fill("0"); await page.waitForTimeout(200);
+  for (const el of await pbf("pb-printcount").all()) await el.fill("1"); for (const el of await pbf("pb-printrate").all()) await el.fill("80"); for (const el of await pbf("pb-fitcount").all()) await el.fill("0"); await page.waitForTimeout(200);
   check("one tap makes all 17 new items; every row's figures check out (144 pcs, ₹20 rule) and the total 66054 matches", (await pbf("pb-new").count()) === 17 && (await pbf("pb-error").count()) === 0 && await pbf("pb-apply").isEnabled());
   await pbf("pb-apply").click(); await page.waitForTimeout(150);
   await page.locator(".confirm-ok-btn").click(); await page.locator(".pb-ok", { hasText: "Done" }).first().waitFor({ timeout: 15000 }).catch(() => {}); await page.waitForTimeout(300);

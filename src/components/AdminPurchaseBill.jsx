@@ -252,7 +252,7 @@ export default function AdminPurchaseBill() {
   const baseFull = (row, name, folder) => {
     const cost = baseWithFitting(ratePerPiece(row.rate), name, effFitting);
     if (cost === null) return null;
-    const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.printRate, row.fitCount, row.fitRate);
+    const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.printRate, row.fitCount, row.printRate);
     if (!counts) return { cost, base: cost, counts: null };
     return { cost, counts, base: cost };
   };
@@ -282,7 +282,7 @@ export default function AdminPurchaseBill() {
         : null,
     });
     const rowFolder = product ? product.folderId : newFolder;
-    const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.printRate, r.fitCount, r.fitRate);
+    const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.printRate, r.fitCount, r.printRate);
     return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check };
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
@@ -348,7 +348,7 @@ export default function AdminPurchaseBill() {
     setBaseUndo({}); // the bill is final now: nothing left to cancel
     // new items made from the bill: keep the printing & fitting charges typed for them, so they are not asked again
     for (const a of filled) {
-      const tc = a.isNew ? typedCounts(a.row.printCount, a.row.printRate, a.row.fitCount, a.row.fitRate) : null;
+      const tc = a.isNew ? typedCounts(a.row.printCount, a.row.printRate, a.row.fitCount, a.row.printRate) : null;
       if (tc && !chargeCountsFor(a.row.name, a.newFolder)) saveCharges(a.row.name, { pq: tc.print, pr: tc.printRate, fq: tc.fit, fr: tc.fittingRate });
     }
     if (billFitting.length) changeFitting(mergeTables(billFitting, fitting)); // remember the charges for the next bill
@@ -547,9 +547,8 @@ export default function AdminPurchaseBill() {
                   <div className="pb-match pb-rowfolder" data-testid="pb-counts">
                     <span>{t("pb_countsAsk")}</span>
                     <input className="field-input" inputMode="decimal" placeholder={t("pb_printCount")} value={row.printCount} data-testid="pb-printcount" onChange={(e) => setRow(row.id, { printCount: e.target.value })} />
-                    <input className="field-input" inputMode="decimal" placeholder={t("pb_printRate")} value={row.printRate} data-testid="pb-printrate" onChange={(e) => setRow(row.id, { printRate: e.target.value })} />
+                    <input className="field-input" inputMode="decimal" placeholder={t("pb_eachRate")} value={row.printRate} data-testid="pb-printrate" onChange={(e) => setRow(row.id, { printRate: e.target.value })} />
                     <input className="field-input" inputMode="decimal" placeholder={t("pb_fitCount")} value={row.fitCount} data-testid="pb-fitcount" onChange={(e) => setRow(row.id, { fitCount: e.target.value })} />
-                    <input className="field-input" inputMode="decimal" placeholder={t("pb_fitRate")} value={row.fitRate} data-testid="pb-fitrate" onChange={(e) => setRow(row.id, { fitRate: e.target.value })} />
                   </div>
                 )}
                 <div className="pb-match" data-testid="pb-match">
