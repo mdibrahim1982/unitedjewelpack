@@ -34,6 +34,13 @@ export default function AdminDispatch() {
   // which price list each order's bill uses: "retail" (default) or "wholesale"
   const [priceLists, setPriceLists] = useState({});
   const listOf = (order) => priceLists[order.id] || "retail";
+  // Rate (₹ per piece) the admin typed for a product on this bill; blank = use the price list.
+  const [rateEdits, setRateEdits] = useState({});
+  const rateTyped = (order, key) => {
+    const raw = (rateEdits[order.id] || {})[key];
+    const n = Number(raw);
+    return raw !== undefined && raw !== "" && Number.isFinite(n) && n > 0 ? n : null;
+  };
   const { orders, approvedOrders, confirmDispatch, cancelOrder } = useOrders();
   const { publicFolders } = usePhotoStore();
   const { physicalOf, reservedOf, availableOf } = useStockLookup();
@@ -229,25 +236,25 @@ export default function AdminDispatch() {
     }
   }
 
+  // the rate from the chosen price list (retail, or wholesale when set), before any typed change
+  function listPriceOf(order, key, folderId, photoId) {
+    if (listOf(order) === "wholesale") {
+      const w = wholesaleOf(folderId, photoId);
+      if (w !== null) return w;
+      // no wholesale price for this product yet: fall through to its retail rate
+    }
+    const item = (order.items || []).find((it) => it.key === key);
+    const own = Number(item?.unitPrice);
+    if (Number.isFinite(own) && own > 0) return own; // the rate quoted when ordered
+    const photo = publicFolders.find((f) => f.id === folderId)?.photos.find((p) => String(p.id) === String(photoId));
+    return photo ? unitPriceOf(photo) : 0;
+  }
+
   // What the customer is told: exactly what is being sent (not what was ordered).
   function buildSentRows(order, r) {
     const folderOf = (id) => publicFolders.find((f) => f.id === id);
-    const photoOf = (folderId, photoId) =>
-      folderOf(folderId)?.photos.find((p) => String(p.id) === String(photoId));
-    const wholesale = listOf(order) === "wholesale";
-    const priceOf = (key, folderId, photoId) => {
-      if (wholesale) {
-        const w = wholesaleOf(folderId, photoId);
-        if (w !== null) return w;
-        // no wholesale price for this product yet: fall through to its retail rate
-      }
-      const item = (order.items || []).find((it) => it.key === key);
-      const own = Number(item?.unitPrice);
-      if (Number.isFinite(own) && own > 0) return own; // the rate quoted when ordered
-      const photo = photoOf(folderId, photoId);
-      return photo ? unitPriceOf(photo) : 0;
-    };
-    const sentRows = [
+    const priceOf = (key, folderId, photoId) => rateTyped(order, key) ?? listPriceOf(order, key, folderId, photoId);
+    return [
       ...order.lines.map((l) => ({ key: l.key, folderId: l.folderId, photoId: l.photoId, caption: l.caption })),
       ...extrasOf(order).map((x) => ({ key: x.key, folderId: x.folderId, photoId: x.photoId, caption: x.caption })),
     ].map((row) => ({
@@ -256,7 +263,30 @@ export default function AdminDispatch() {
       unitPrice: priceOf(row.key, row.folderId, row.photoId),
       folderName: translateFolderName(lang, row.folderId, folderOf(row.folderId)?.name || row.folderId),
     }));
-    return sentRows;
+  }
+
+  // "Rate ₹/pc" box on a dispatch line: the price list's rate is shown; type to change it for this bill.
+  function rateBox(order, key, folderId, photoId) {
+    const listed = listPriceOf(order, key, folderId, photoId);
+    const raw = (rateEdits[order.id] || {})[key] ?? "";
+    return (
+      <label className="dispatch-rate" data-testid="dispatch-rate">
+        <span>{t("dispatchRateLabel")}</span>
+        <input
+          className="field-input"
+          inputMode="decimal"
+          value={raw}
+          placeholder={String(listed)}
+          aria-label={t("dispatchRateLabel")}
+          data-testid="dispatch-rate-input"
+          onChange={(e) => {
+            const v = e.target.value.replace(/[^0-9.]/g, "");
+            setRateEdits((prev) => ({ ...prev, [order.id]: { ...(prev[order.id] || {}), [key]: v } }));
+          }}
+        />
+        {raw !== "" && rateTyped(order, key) === null && <small className="dispatch-line-error">{t("dispatchRateBad")}</small>}
+      </label>
+    );
   }
 
   // Wholesale chosen, but some products being sent have no wholesale price yet.
@@ -690,6 +720,7 @@ export default function AdminDispatch() {
                           removeLabel: t("dispatchRemoveProduct"),
                         })
                       )}
+                      {!isRemoved && rateBox(order, l.key, l.folderId, l.photoId)}
                       <span className="order-line-avail">
                         {!isRemoved && Number.isFinite(typedN) && typedN >= 0
                           ? `= ${qtyText(typedN, order)} · `
@@ -772,6 +803,7 @@ export default function AdminDispatch() {
                                   onRemove: () => removeExtra(order, x.key),
                                   removeLabel: t("dispatchRemoveAdded"),
                                 })}
+                                {rateBox(order, x.key, x.folderId, x.photoId)}
                                 <span className="order-line-avail">
                                   {Number.isFinite(typedN) && typedN >= 0 ? `= ${qtyText(typedN, order)} · ` : ""}
                                   {t("onHandLabel")}: {physicalOf(x.key)} PC(s) · {t("dispatchMaxLabel")}:{" "}

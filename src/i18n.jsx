@@ -590,6 +590,8 @@ const STRINGS = {
     dispatchMore: "{n} more than ordered",
     dispatchMaxLabel: "Max you can send",
     dispatchHeldBy: "Held by: {list}.",
+    dispatchRateLabel: "Rate ₹ / pc",
+    dispatchRateBad: "Type a rate above 0, or leave it blank to use the price list.",
     dispatchNoOrderHolds: "{n} PC held by no approved order (use Inventory → Fix reserved stock)",
     dispatchErrAvailable: "Only {n} PC(s) can be sent — the rest is reserved for other approved orders.",
     dispatchConfirmBase: "Dispatch {total} PC(s) and deduct them from stock.",

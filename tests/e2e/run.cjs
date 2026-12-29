@@ -726,6 +726,16 @@ const check = (name, ok, extra = "") => {
   await whCardA.locator(".bill-preview-btn").click(); await page.waitForTimeout(500);
   check("Preview bill works with the wholesale list chosen", (await page.locator('[data-testid="bill-preview-img"]').count()) === 1);
   await page.keyboard.press("Escape");
+  check("every dispatch line has a 'Rate ₹ / pc' box showing the price-list rate", (await whCardA.locator('[data-testid="dispatch-rate-input"]').count()) >= 1 && Number(await whCardA.locator('[data-testid="dispatch-rate-input"]').first().getAttribute("placeholder")) > 0);
+  await whCardA.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  const beforeRate = await page.evaluate(() => window.__copied);
+  await whCardA.locator('[data-testid="dispatch-rate-input"]').first().fill("7.25"); await page.waitForTimeout(150);
+  await whCardA.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  const afterRate = await page.evaluate(() => window.__copied);
+  check("typing a rate changes the bill (wholesale list still chosen)", afterRate !== beforeRate, beforeRate + " ⟶ " + afterRate);
+  await whCardA.locator('[data-testid="dispatch-rate-input"]').first().fill(""); await page.waitForTimeout(100);
+  await whCardA.locator(".dispatch-caption-btn").click(); await page.waitForTimeout(150);
+  check("clearing the rate goes back to the price list", (await page.evaluate(() => window.__copied)) === beforeRate);
   // customers never see the wholesale price or the Prices tab
   await role("customer"); await go("ring-boxes");
   check("customers see no wholesale price anywhere", !/wholesale/i.test(await page.locator("body").innerText()));
