@@ -196,9 +196,10 @@ export function buildBillCaption(totals) {
 }
 
 export function whatsappDispatchLink(order, sent, tr, qtyText, oldBalance = 0) {
-  // No number in the link: WhatsApp opens with the message ready and lets the admin choose the
-  // customer (or group) to send it to.
-  return `https://wa.me/?text=${encodeURIComponent(buildDispatchMessage(order, sent, tr, qtyText, oldBalance))}`;
+  const msg = buildDispatchMessage(order, sent, tr, qtyText, oldBalance);
+  // The customer's saved mobile number opens his chat directly. Without a usable number the link
+  // carries only the message, and WhatsApp lets the admin choose who to send it to.
+  return hasCustomerMobile(order) ? waLinkTo(order.mobile, msg) : `https://wa.me/?text=${encodeURIComponent(msg)}`;
 }
 
 // A usable customer number: 10 digits starting 6–9 (same rule as the order form).

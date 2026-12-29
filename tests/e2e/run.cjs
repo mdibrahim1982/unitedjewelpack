@@ -416,7 +416,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   const wl = await waLinks();
   const wmsg = wl.length ? decodeURIComponent(wl[wl.length - 1].split("text=")[1]) : "";
-  check("WhatsApp opens with the message ready and NO number, so the admin chooses the customer there", wl.length === 1 && wl[0].startsWith("https://wa.me/?text="), wl.join("|"));
+  check("WhatsApp opens straight to the CUSTOMER's chat (+91 9000011111) using the saved number", wl.length === 1 && wl[0].startsWith("https://wa.me/919000011111?text="), wl.join("|"));
   check("message names the shop, order ref and says dispatched", /Hello Priya Jewels/.test(wmsg) && /has been dispatched/.test(wmsg) && /order [A-Z0-9]{3,5}|WD1/.test(wmsg), wmsg);
   check("message lists what was dispatched with pieces and a total", /Crystal Round Box/.test(wmsg) && /Magenta Diamond Box/.test(wmsg) && /300 PC/.test(wmsg) && /Total: 2 items, 450 pc/.test(wmsg), wmsg);
   check("message ends with the GPay block exactly", /Gpay\n----\nName: MOHAMED IBRAHIM\nGpay Number: 9444492852/.test(wmsg), wmsg);
@@ -425,7 +425,7 @@ const check = (name, ok, extra = "") => {
   await reset({ "1": 1000 }, { ujp_orders: [{ ...seedApproved("wd2", "No Phone Shop", [[1, 150, "Crystal Round Box"]]), mobile: "" }] });
   await role("admin"); await go("admin"); await adminTab("Dispatch");
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
-  check("no mobile on the order → dispatch still succeeds and WhatsApp still opens (admin picks the customer)", (await waLinks()).length === 1 && (await physical("ring-boxes", 1)) === 850);
+  check("no mobile on the order → dispatch still succeeds and WhatsApp opens without a number (admin picks the customer)", (await waLinks()).length === 1 && (await waLinks())[0].startsWith("https://wa.me/?text=") && (await physical("ring-boxes", 1)) === 850);
 
   console.log("\n20. Products with no price (or ₹0) can't be added to the cart");
   await reset({ "1": 1000, "2": 1000, "3": 1000 });

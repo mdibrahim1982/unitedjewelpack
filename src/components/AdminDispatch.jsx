@@ -397,7 +397,7 @@ export default function AdminDispatch() {
     // sheet harder to open). inFlight already blocks double taps.
 
     const sentRows = buildSentRows(order, r);
-    const notifyCustomer = true; // WhatsApp opens without a number: the admin picks the customer there
+    const notifyCustomer = true; // WhatsApp always opens: on the customer's chat when his number is saved, else the admin picks him
 
     // Browsers (iOS Safari especially) only open a new tab straight from a tap,
     // and saving may take a network round-trip — so open the WhatsApp tab now
