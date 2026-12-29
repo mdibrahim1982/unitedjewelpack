@@ -214,6 +214,24 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await page.locator('[data-testid="inv-fix-reserved"]').click(); await page.waitForTimeout(500);
   check("pressing it again says nothing to fix", /Nothing to fix/.test(await page.locator('[data-testid="inv-fix-msg"]').innerText()));
 
+  console.log("\n8c. Dispatch limit message names the orders holding the stock (and any stray reservation)");
+  const ln = (n) => [{ key: "ring-boxes:1", folderId: "ring-boxes", photoId: 1, caption: "Crystal Round Box", pieces: n }];
+  await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(1000, 1000), "orders/hx": order("hx", { status: "approved", shopName: "Holder Shop", lines: ln(600), reservedLines: [{ key: "ring-boxes:1", pieces: 600 }], approvedAt: "t" }), "orders/hy": order("hy", { status: "approved", shopName: "Mine Shop", lines: ln(300), reservedLines: [{ key: "ring-boxes:1", pieces: 300 }], approvedAt: "t" }) });
+  await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Dispatch");
+  const myCard = page.locator(".order-card-approved", { hasText: "Mine Shop" });
+  await myCard.locator(".qty-input").first().fill("400");
+  await page.waitForTimeout(400); // the limit message appears as soon as the number is typed
+  const errTxt = await myCard.innerText();
+  check("the limit message names the order holding the rest", /Only 300 PC/.test(errTxt) && /Held by: Holder Shop/.test(errTxt) && /600 PC/.test(errTxt), errTxt.slice(0, 400));
+  check("and flags the 100 PC no approved order holds", /100 PC held by no approved order/.test(errTxt));
+
+  console.log("\n8d. Dispatching an order that reserves almost all the stock");
+  await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(500, 472), "orders/big": order("big", { status: "approved", shopName: "Big Shop", lines: ln(472), reservedLines: [{ key: "ring-boxes:1", pieces: 472 }], approvedAt: "t" }) });
+  await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Dispatch");
+  await page.locator(".order-card-approved", { hasText: "Big Shop" }).locator("button", { hasText: "Confirm dispatch" }).click(); await page.waitForTimeout(900);
+  const big = await doc("orders/big");
+  check("all 472 reserved pieces can be dispatched (no 'only 28 can be sent')", big.status === "dispatched" && (await doc("inventory/ring-boxes:1")).physical === 28 && (await doc("inventory/ring-boxes:1")).reserved === 0, JSON.stringify([big.status, await doc("inventory/ring-boxes:1")]));
+
   console.log("\n8b. Prices tab: retail goes to inventory, wholesale to the admin-only wholesalePrices collection");
   await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(1000, 0), "inventory/ring-boxes:2": inv(400, 0) });
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");

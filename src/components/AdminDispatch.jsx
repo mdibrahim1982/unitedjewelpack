@@ -72,6 +72,21 @@ export default function AdminDispatch() {
     }));
   }
 
+  // When a line is limited by stock "reserved for other approved orders", say which orders hold it
+  // (and flag any reservation that no approved order accounts for), so the admin can see where the
+  // reservation comes from (and spot one that no order accounts for).
+  const holdersNote = (order, key) => {
+    const holders = approvedOrders
+      .filter((o) => o.id !== order.id && !o.stockDeducted)
+      .map((o) => ({ o, n: (o.reservedLines || []).filter((r) => r.key === key).reduce((a, r) => a + (Number(r.pieces) || 0), 0) }))
+      .filter((h) => h.n > 0);
+    const listed = holders.reduce((a, h) => a + h.n, 0);
+    const stray = reservedOf(key) - (reservedOf(key) > 0 ? (order.reservedLines || []).filter((r) => r.key === key).reduce((a, r) => a + (Number(r.pieces) || 0), 0) : 0) - listed;
+    const parts = holders.map((h) => `${h.o.shopName || orderRefOf(h.o.id)} (${orderRefOf(h.o.id)}) ${h.n} PC`);
+    if (stray > 0) parts.push(t("dispatchNoOrderHolds", { n: stray }));
+    return parts.length ? " " + t("dispatchHeldBy", { list: parts.join("; ") }) : "";
+  };
+
   // Most an ORDERED line can send: what's on hand minus pieces reserved for
   // OTHER approved orders (this order's own reservation is fair game).
   const maxForLine = (l) =>
@@ -110,7 +125,7 @@ export default function AdminDispatch() {
         return null;
       }
       if (n > max) {
-        errors[key] = t("dispatchErrAvailable", { n: max });
+        errors[key] = t("dispatchErrAvailable", { n: max }) + holdersNote(order, key);
         return null;
       }
       return n;

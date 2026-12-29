@@ -93,12 +93,16 @@ async function loadInventory(tx, keys) {
 // The ledger rules compute "reserved" from approved orders. Here the total is
 // already known per product, so it is handed over as one synthetic approved
 // order carrying exactly those numbers.
-function reservedAsOrder(inv) {
+// `own` = what the order being worked on has reserved itself. That is already inside the stored
+// total, and the order is handed to the rules as well, so it is taken out here — otherwise the
+// order's own pieces would count twice and be treated as held by "other" orders.
+function reservedAsOrder(inv, own) {
+  const mine = sumByKey(own);
   return {
     id: "__reserved__",
     status: STATUS.APPROVED,
     lines: [],
-    reservedLines: [...inv].map(([key, v]) => ({ key, pieces: v.reserved })),
+    reservedLines: [...inv].map(([key, v]) => ({ key, pieces: Math.max(0, v.reserved - (mine.get(key) || 0)) })),
   };
 }
 
@@ -199,7 +203,7 @@ export function confirmDispatch(store, id, dispatched, extraLines = [], now = ne
     ];
     const inv = await loadInventory(tx, keys);
     const result = ledgerDispatch(
-      [{ ...order, id }, reservedAsOrder(inv)],
+      [{ ...order, id }, reservedAsOrder(inv, order.reservedLines)],
       id,
       dispatched,
       (k) => inv.get(k)?.physical ?? 0,

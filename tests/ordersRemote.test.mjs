@@ -313,6 +313,24 @@ test("recalcReserved clears a reservation left behind by a cancelled order and k
   await invariants(s, [A, B]);
 });
 
+test("dispatching an order that reserves almost all the stock works (its own reservation is not 'held by others')", async () => {
+  const s = await setup({ [A]: 500 });
+  await make(s, "w1", [line(A, 472)]); await R.approveOrder(s, "w1");
+  const r = await R.confirmDispatch(s, "w1", { [A]: 472 });
+  assert.equal(r.ok, true, JSON.stringify(r));
+  assert.deepEqual([(await inv(s, A)).physical, (await inv(s, A)).reserved], [28, 0]);
+});
+
+test("another approved order's reservation still limits a dispatch", async () => {
+  const s = await setup({ [A]: 500 });
+  await make(s, "x1", [line(A, 300)]); await R.approveOrder(s, "x1");
+  await make(s, "x2", [line(A, 150)]); await R.approveOrder(s, "x2");
+  const bad = await R.confirmDispatch(s, "x1", { [A]: 400 }); // 500 on hand − 150 held for x2 = 350 max
+  assert.equal(bad.code, "exceeds_available"); assert.equal(bad.max, 350);
+  assert.equal((await R.confirmDispatch(s, "x1", { [A]: 350 })).ok, true);
+  await invariants(s, [A]);
+});
+
 (async () => {
   console.log("\nFirestore order/inventory transaction tests\n");
   for (const [name, fn] of queue) {
