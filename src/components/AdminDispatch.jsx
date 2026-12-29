@@ -8,7 +8,6 @@ import {
   whatsappDispatchLink,
   buildDispatchMessage,
   dispatchTotals,
-  hasCustomerMobile,
   orderRefOf,
 } from "../cartShare";
 import { buildInvoicePdf, buildInvoiceImages } from "../invoicePdf";
@@ -398,7 +397,7 @@ export default function AdminDispatch() {
     // sheet harder to open). inFlight already blocks double taps.
 
     const sentRows = buildSentRows(order, r);
-    const notifyCustomer = hasCustomerMobile(order);
+    const notifyCustomer = true; // WhatsApp opens without a number: the admin picks the customer there
 
     // Browsers (iOS Safari especially) only open a new tab straight from a tap,
     // and saving may take a network round-trip — so open the WhatsApp tab now

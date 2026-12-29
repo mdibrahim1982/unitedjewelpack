@@ -169,8 +169,10 @@ export default function CartModal({ onClose }) {
     // navigate this tab to the WhatsApp link once the order is saved, and a
     // real "Open WhatsApp" button is shown as well in case that is refused.
     const onPhone = isMobileDevice();
+    // The admin ordering on behalf of a customer has nobody to message: no WhatsApp at all.
+    const sendWhatsApp = placedBy !== "admin";
     let popup = null;
-    if (!onPhone) {
+    if (!onPhone && sendWhatsApp) {
       try {
         popup = window.open("about:blank", "_blank");
         if (popup) popup.opener = null;
@@ -206,8 +208,10 @@ export default function CartModal({ onClose }) {
         (it) => translateFolderName(lang, it.folderSlug, it.folderName),
         adminOrderLink(result.id)
       );
-      if (popup) popup.location.href = url;
-      else if (!onPhone) window.open(url, "_blank", "noopener,noreferrer");
+      if (sendWhatsApp) {
+        if (popup) popup.location.href = url;
+        else if (!onPhone) window.open(url, "_blank", "noopener,noreferrer");
+      }
 
       // Give back anything an OLD cart line had debited (new lines never
       // debit), then empty the cart — the order now lives in the pending queue.
@@ -221,7 +225,7 @@ export default function CartModal({ onClose }) {
         name: details.shopName,
         staff: isStaff,
         adminApproved: placedBy === "admin" ? result.approved !== false : undefined,
-        waUrl: onPhone || !popup ? url : null,
+        waUrl: sendWhatsApp && (onPhone || !popup) ? url : null,
       });
       // After ordering: the admin lands on the Dispatch tab (or Orders when the
       // order is waiting for approval); a customer goes back to the home screen.
@@ -230,7 +234,7 @@ export default function CartModal({ onClose }) {
       } else if (placedBy === "customer") {
         window.location.hash = "";
       }
-      if (onPhone) setTimeout(() => window.location.assign(url), 500);
+      if (onPhone && sendWhatsApp) setTimeout(() => window.location.assign(url), 500);
     } finally {
       placingRef.current = false;
       setPlacing(false);

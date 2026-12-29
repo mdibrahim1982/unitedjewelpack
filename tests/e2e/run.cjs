@@ -326,6 +326,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("#cart-shopName").fill("Admin Pieces"); await page.locator("#cart-location").fill("Madurai"); await page.locator("#cart-mobile").fill("98765 12345");
   await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
   const oc = (await orders())[0];
+  check("admin: ordering opens no WhatsApp (nothing opened at all)", (await waLinks()).length === 0 && (await page.evaluate(() => window.__opened.filter((u) => /about:blank|wa\.me/.test(u)).length)) === 0, JSON.stringify(await page.evaluate(() => window.__opened)));
   check("admin: the order line is 3 pieces", oc && oc.lines[0].pieces === 3, JSON.stringify(oc && oc.lines));
   await page.waitForTimeout(300);
   check("admin: after ordering the page goes to the Dispatch tab", /tab=dispatch/.test(page.url()) && (await page.locator(".admin-view-tab-active", { hasText: "Dispatch" }).count()) === 1, page.url());
@@ -415,7 +416,7 @@ const check = (name, ok, extra = "") => {
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
   const wl = await waLinks();
   const wmsg = wl.length ? decodeURIComponent(wl[wl.length - 1].split("text=")[1]) : "";
-  check("WhatsApp opens to the CUSTOMER's number (+91 9000011111), not the owner's", wl.length === 1 && wl[0].startsWith("https://wa.me/919000011111?text="), wl.join("|"));
+  check("WhatsApp opens with the message ready and NO number, so the admin chooses the customer there", wl.length === 1 && wl[0].startsWith("https://wa.me/?text="), wl.join("|"));
   check("message names the shop, order ref and says dispatched", /Hello Priya Jewels/.test(wmsg) && /has been dispatched/.test(wmsg) && /order [A-Z0-9]{3,5}|WD1/.test(wmsg), wmsg);
   check("message lists what was dispatched with pieces and a total", /Crystal Round Box/.test(wmsg) && /Magenta Diamond Box/.test(wmsg) && /300 PC/.test(wmsg) && /Total: 2 items, 450 pc/.test(wmsg), wmsg);
   check("message ends with the GPay block exactly", /Gpay\n----\nName: MOHAMED IBRAHIM\nGpay Number: 9444492852/.test(wmsg), wmsg);
@@ -424,7 +425,7 @@ const check = (name, ok, extra = "") => {
   await reset({ "1": 1000 }, { ujp_orders: [{ ...seedApproved("wd2", "No Phone Shop", [[1, 150, "Crystal Round Box"]]), mobile: "" }] });
   await role("admin"); await go("admin"); await adminTab("Dispatch");
   await page.locator("button", { hasText: "Confirm dispatch" }).first().click(); await page.waitForTimeout(400);
-  check("no valid mobile → dispatch still succeeds, no WhatsApp opened, note shown", (await waLinks()).length === 0 && (await physical("ring-boxes", 1)) === 850 && /no valid customer mobile/.test(await page.locator("body").innerText()));
+  check("no mobile on the order → dispatch still succeeds and WhatsApp still opens (admin picks the customer)", (await waLinks()).length === 1 && (await physical("ring-boxes", 1)) === 850);
 
   console.log("\n20. Products with no price (or ₹0) can't be added to the cart");
   await reset({ "1": 1000, "2": 1000, "3": 1000 });
