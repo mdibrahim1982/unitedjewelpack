@@ -910,6 +910,10 @@ const check = (name, ok, extra = "") => {
   await pbl("pb-paste-cancel").click(); await page.waitForTimeout(200);
   const whAfterCancel = await ls("ujp_wholesale_v1");
   check("Cancel removes the added rows and puts the old base price back", (await pbl("pb-row").count()) === 1 && (await pbl("pb-name").first().inputValue()) === "" && !(whAfterCancel && whAfterCancel[emeraldKey] && whAfterCancel[emeraldKey].base === 4), JSON.stringify(whAfterCancel));
+  // folders counted in pieces (Zip & Calcutta, D-cut, Surukku, 16X10, Choker): the bill quantity is never multiplied by 144
+  await pbl("pb-name").first().fill("12X6 Sortin Calcutta"); await pbl("pb-qty").first().fill("165"); await pbl("pb-rate").first().fill("0.9"); await pbl("pb-amount").first().fill("148.50"); await page.waitForTimeout(200);
+  check("a Zip & Calcutta item counts 165 on the bill as 165 pieces (not 165 GR = 23,760)", /adds 165 pcs/i.test(await pbl("pb-match").first().innerText()) && /pcs/.test(await pbl("pb-row").first().locator(".pb-nums .pb-field span").first().innerText()), await pbl("pb-match").first().innerText());
+  await pbl("pb-name").first().fill(""); await pbl("pb-qty").first().fill(""); await pbl("pb-rate").first().fill(""); await pbl("pb-amount").first().fill("");
   // ---- item name suggestions ----
   await pbl("pb-name").nth(0).fill(""); await pbl("pb-name").nth(0).fill("diamond"); await page.waitForTimeout(150);
   check("typing part of a name shows a list of catalogue items that contain it", (await pbl("pb-suggest-item").count()) >= 2 && /Diamond/i.test(await pbl("pb-suggest-item").first().innerText()));

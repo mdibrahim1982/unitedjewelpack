@@ -45,6 +45,11 @@ export function matchProduct(name, products) {
   return { status: "none" };
 }
 
+// Folders whose bill quantity is already in PIECES (never gross): the small, cheap items.
+export const PIECE_COUNTED_FOLDERS = ["zip-calcutta", "d-cut-shopper-bags", "surukku-pouches", "16x10-set", "choker-boxes"];
+// the unit a bill line is counted in: pieces for those folders, otherwise the bill's chosen unit
+export const unitForFolder = (folderId, billUnit = "gr") => (PIECE_COUNTED_FOLDERS.includes(folderId) ? "pc" : billUnit);
+
 // quantity on the bill → whole pieces to add to stock
 export function toPieces(qty, qtyUnit) {
   const q = toNum(qty);

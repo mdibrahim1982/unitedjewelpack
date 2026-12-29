@@ -9,7 +9,7 @@ import { formulaWithCounts, chargeCountsFor, typedCounts } from "../chargeCounts
 import { useItemCharges } from "../itemChargesStore";
 import { readFormula } from "./AdminPricing";
 import {
-  matchProduct, checkRow, toPieces, ratePerPiece, rateInfo, sumAmounts, totalMatches,
+  matchProduct, checkRow, toPieces, unitForFolder, ratePerPiece, rateInfo, sumAmounts, totalMatches,
   parsePastedBill, parseBillText, billId, parseNumber, normName,
 } from "../purchaseBills";
 import { guessFolder, readFolderMemory, rememberFolder } from "../folderGuess";
@@ -305,16 +305,17 @@ export default function AdminPurchaseBill({ onClose }) {
     const product = chosen || null;
     const newFolder = r.folderId && publicFolders.some((f) => f.id === r.folderId) ? r.folderId : guessFolder(r.name, publicFolders, folderMemory); // own choice, else worked out from the name
     const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolder;
+    const rowFolder = product ? product.folderId : newFolder;
+    const unit = unitForFolder(rowFolder, qtyUnit); // some folders are counted in pieces, never gross
     const check = checkRow(r, {
-      qtyUnit,
+      qtyUnit: unit,
       // the saved base includes the fitting, the bill rate does not: compare like with like
       currentBase: product && baseOf(product.folderId, product.photoId) !== null
         ? baseOf(product.folderId, product.photoId) - (fittingFor(product.name, effFitting)?.perPiece || 0)
         : null,
     });
-    const rowFolder = product ? product.folderId : newFolder;
     const needCounts = isNew && !chargeCountsFor(product ? product.name : r.name, rowFolder) && !typedCounts(r.printCount, r.printRate, r.fitCount, r.printRate);
-    return { row: r, match: m, product, isNew, newFolder, rowFolder, needCounts, ...check, isFit: isChargeLine(r.name), ...(isChargeLine(r.name) ? { errors: check.errors.filter((e) => e !== "rate" && e !== "qty") } : {}) }; // a charge line needs only its amount
+    return { row: r, match: m, product, isNew, newFolder, rowFolder, unit, needCounts, ...check, isFit: isChargeLine(r.name), ...(isChargeLine(r.name) ? { errors: check.errors.filter((e) => e !== "rate" && e !== "qty") } : {}) }; // a charge line needs only its amount
   });
   const filled = analysed.filter(({ row }) => row.name || row.qty || row.rate || row.amount);
   const noNumber = !billId(billDate, billNo);
@@ -327,7 +328,7 @@ export default function AdminPurchaseBill({ onClose }) {
   if (!totalMatches(filled.map((a) => a.row), printedTotal)) problems.push(t("pb_errTotal", { sum: money(sumAmounts(filled.map((a) => a.row))) }));
   const canApply = problems.length === 0 && !busy;
   const stockRows = filled.filter((a) => !a.isFit); // “… Fitting” lines are charges (they count in the total, but add no stock)
-  const totalPieces = stockRows.reduce((s, a) => s + toPieces(a.row.qty, qtyUnit), 0);
+  const totalPieces = stockRows.reduce((s, a) => s + toPieces(a.row.qty, a.unit), 0);
   const sum = sumAmounts(filled.map((a) => a.row));
 
   async function apply() {
@@ -363,7 +364,7 @@ export default function AdminPurchaseBill({ onClose }) {
       rows: stockRows.map((a) => ({
         key: a.product ? a.product.key : created.get(createdKey(a)),
         name: a.product ? a.product.name : a.row.name.trim(),
-        pieces: toPieces(a.row.qty, qtyUnit),
+        pieces: toPieces(a.row.qty, a.unit),
         rate: ratePerPiece(a.row.rate),
         amount: parseNumber(a.row.amount),
       })),
@@ -480,6 +481,7 @@ export default function AdminPurchaseBill({ onClose }) {
                 <option value="pc">{t("pb_unitPc")}</option>
               </select>
             </label>
+            <small className="pb-hint" data-testid="pb-pieces-folders">{t("pb_piecesFolders")}</small>
           </div>
 
 
@@ -507,7 +509,7 @@ export default function AdminPurchaseBill({ onClose }) {
             </button>
           )}
           <ul className="pb-rows">
-            {analysed.map(({ row, match, product, isNew, newFolder, errors, warnings, isFit }, i) => (
+            {analysed.map(({ row, match, product, isNew, newFolder, errors, warnings, isFit, unit }, i) => (
               <li className="pb-row" key={row.id} data-testid="pb-row">
                 <div className="pb-row-top">
                   <span className="pb-row-no">{i + 1}</span>
@@ -554,7 +556,7 @@ export default function AdminPurchaseBill({ onClose }) {
                 </div>
                 <div className="pb-nums">
                   <label className="pb-field">
-                    <span>{t("pb_qty")} ({qtyUnit === "gr" ? "GR" : "pcs"})</span>
+                    <span>{t("pb_qty")} ({unit === "gr" ? "GR" : "pcs"})</span>
                     <input className="field-input" inputMode="decimal" value={row.qty} data-testid="pb-qty" onChange={(e) => setRow(row.id, { qty: e.target.value })} />
                   </label>
                   <label className="pb-field">
@@ -593,12 +595,12 @@ export default function AdminPurchaseBill({ onClose }) {
                   {isFit ? (
                     <span className="pb-ok" data-testid="pb-fitline">🧵 {t("pb_fitLine")}</span>
                   ) : product ? (
-                    <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}</span>
+                    <span className="pb-ok">✓ {product.name} <small>({product.folderName})</small> · {t("pb_addsPcs", { n: toPieces(row.qty, unit) })}</span>
                   ) : isNew ? (
                     <span className="pb-ok" data-testid="pb-new">
                       ➕ {t("pb_newItemShort", { name: row.name.trim() })}
                       {newItemPrices(row) && newItemPrices(row).retail ? " · " + t("pb_newPrice", { retail: newItemPrices(row).retail, wholesale: newItemPrices(row).wholesale }) : ""}
-                      {" · "}{t("pb_addsPcs", { n: toPieces(row.qty, qtyUnit) })}
+                      {" · "}{t("pb_addsPcs", { n: toPieces(row.qty, unit) })}
                       <button type="button" className="link-btn" data-testid="pb-new-undo" onClick={() => setRow(row.id, { newItem: false, folderId: "" })}>{t("pb_undo")}</button>
                       <label className="pb-rowfolder">
                         <span>{t("pb_itemFolder")}</span>
