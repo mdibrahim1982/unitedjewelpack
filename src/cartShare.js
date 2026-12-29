@@ -141,7 +141,7 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
   const shop = (order.shopName || "").trim();
 
   const itemLine = (s, i) =>
-    `${i + 1}. ${s.caption || tr("wa_untitled")} — ${s.folderName} — ${qtyText(s.pieces)}` +
+    `${i + 1}. ${s.caption || tr("wa_untitled")} — ${s.folderName} — ${qtyText(s.pieces, order)}` +
     (s.unitPrice === 0
       ? ` — ${tr("wa_priceOnRequest")}`
       : ` — ₹${s.unitPrice}/pc — ₹${s.amount}`);

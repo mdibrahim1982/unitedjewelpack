@@ -315,6 +315,25 @@ const check = (name, ok, extra = "") => {
   const ob = (await orders())[0];
   check("with no stock to reserve the admin's order stays pending and the message says why", ob && ob.status === "pending" && /not enough stock/.test(await page.locator('[data-testid="order-admin-note"]').innerText().catch(() => "")), JSON.stringify(ob && ob.status));
 
+  console.log("\n13c. Admin orders are in pieces only; customers keep GR");
+  await reset({ "1": 1000 }); await role("admin"); await go("ring-boxes");
+  const adminCard = page.locator(".photo-card, .photo-tile").first();
+  check("admin: the quantity unit beside the stepper is PCS, never GR", (await page.locator(".qty-unit").first().innerText()).trim() === "PCS" && (await page.locator(".qty-unit", { hasText: "GR" }).count()) === 0);
+  await addToCart(1, 3);
+  check("admin: the cart has 3 pieces (not 450)", (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).qty === 3 && (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).pcsPerUnit === 1);
+  await page.locator(".cart-float").click();
+  check("admin: the cart line says 3 PC(s) with no GR", /3 PC\(s\)/.test(await page.locator(".cart-item-price").first().innerText()) && !/GR/.test(await page.locator(".cart-item-price").first().innerText()));
+  await page.locator("#cart-shopName").fill("Admin Pieces"); await page.locator("#cart-location").fill("Madurai"); await page.locator("#cart-mobile").fill("98765 12345");
+  await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
+  const oc = (await orders())[0];
+  check("admin: the order line is 3 pieces", oc && oc.lines[0].pieces === 3, JSON.stringify(oc && oc.lines));
+  await adminTab("Dispatch"); await page.waitForTimeout(300);
+  check("admin: the dispatch screen shows the order in pieces only (no GR)", /3 PC\(s\)/.test(await page.locator(".order-line-qty").first().innerText()) && !/GR/.test(await page.locator(".order-line-qty").first().innerText()) && /by 1\b/.test((await page.locator(".dispatch-line-controls .qty-btn").last().getAttribute("title")) || ""));
+  await reset({ "1": 1000 }); await role("customer"); await go("ring-boxes");
+  check("customer: the unit is still GR", (await page.locator(".qty-unit").first().innerText()).trim() === "GR");
+  await addToCart(1, 1);
+  check("customer: 1 GR is still 150 pieces", (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).qty === 1 && (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).pcsPerUnit === 150);
+
   console.log("\n14. Mock data loads and restores");
   await reset({ "1": 77 });
   await adminTab("Folders");

@@ -6,8 +6,11 @@ import { useOrders } from "../ordersStore";
 // "300" pieces → "2 GR(s) or 300 PC(s)" — same wording the cart uses.
 export function useQtyText() {
   const { t } = useLanguage();
-  return (pieces) =>
-    t("cartLineGrPc", {
+  // Orders the admin placed are counted in pieces only.
+  return (pieces, order) =>
+    order && order.placedBy === "admin"
+      ? t("qtyPcsOnly", { pcs: pieces })
+      : t("cartLineGrPc", {
       qty: Math.round((pieces / PCS_PER_UNIT) * 100) / 100,
       pcs: pieces,
     });
@@ -114,7 +117,7 @@ export default function OrderCard({ order, lineExtra, lineClass, beforeLines, af
             <div className="order-line-main">
               <span className="order-line-name">{l.caption || l.key}</span>
               <span className="order-line-qty">
-                {t("orderedLabel")}: {qtyText(l.pieces)}
+                {t("orderedLabel")}: {qtyText(l.pieces, order)}
               </span>
             </div>
             {lineExtra && lineExtra(l)}

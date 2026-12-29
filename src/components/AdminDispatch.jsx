@@ -80,7 +80,9 @@ export default function AdminDispatch() {
   const maxForExtra = (x) => Math.max(0, physicalOf(x.key) - reservedOf(x.key));
 
   // Whole-pack quantities step by ½ GR (75 pcs); odd / piece quantities by 1.
-  const stepFor = (basePieces) => (basePieces > 0 && basePieces % 75 === 0 ? 75 : 1);
+  // Orders the admin placed are in single pieces, so they step by 1 too.
+  const stepFor = (basePieces, order) =>
+    order && order.placedBy === "admin" ? 1 : basePieces > 0 && basePieces % 75 === 0 ? 75 : 1;
 
   function nudge(order, key, current, step, max, direction) {
     const n = Number(current);
@@ -668,14 +670,14 @@ export default function AdminDispatch() {
                           ordered: l.pieces,
                           current,
                           max: maxForLine(l),
-                          step: stepFor(l.pieces),
+                          step: stepFor(l.pieces, order),
                           onRemove: () => setValue(order.id, l.key, "0"),
                           removeLabel: t("dispatchRemoveProduct"),
                         })
                       )}
                       <span className="order-line-avail">
                         {!isRemoved && Number.isFinite(typedN) && typedN >= 0
-                          ? `= ${qtyText(typedN)} · `
+                          ? `= ${qtyText(typedN, order)} · `
                           : ""}
                         {t("onHandLabel")}: {physicalOf(l.key)} PC(s) · {t("dispatchMaxLabel")}:{" "}
                         {maxForLine(l)} PC(s)
@@ -751,12 +753,12 @@ export default function AdminDispatch() {
                                   ordered: 0,
                                   current,
                                   max: maxForExtra(x),
-                                  step: stepFor(x.defaultQty),
+                                  step: stepFor(x.defaultQty, order),
                                   onRemove: () => removeExtra(order, x.key),
                                   removeLabel: t("dispatchRemoveAdded"),
                                 })}
                                 <span className="order-line-avail">
-                                  {Number.isFinite(typedN) && typedN >= 0 ? `= ${qtyText(typedN)} · ` : ""}
+                                  {Number.isFinite(typedN) && typedN >= 0 ? `= ${qtyText(typedN, order)} · ` : ""}
                                   {t("onHandLabel")}: {physicalOf(x.key)} PC(s) · {t("dispatchMaxLabel")}:{" "}
                                   {maxForExtra(x)} PC(s)
                                 </span>

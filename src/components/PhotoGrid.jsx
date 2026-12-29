@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { useCart } from "../cartStore";
+import { useAuth } from "../auth";
 import {
   usePricing,
   formatMoney,
@@ -17,6 +18,11 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
   const { items: cartItems, addToCart } = useCart();
   const { unitPriceOf, priceFor, stockPcOf: availablePcOf } = usePricing();
   const folder = getFolder(slug);
+  // The admin only ever orders in single PIECES (never GR packs); customers
+  // and sales reps keep GR packs, switching to pieces only for low stock.
+  const { isAdmin } = useAuth();
+  const pcsFor = (stockPc) => (isAdmin ? 1 : pcsPerUnitFor(stockPc));
+  const unitFor = (stockPc) => (isAdmin ? "PCS" : qtyUnitFor(stockPc));
 
   // What this shopper can still pick for a photo. Starts from AVAILABLE
   // stock (physical − reserved by approved orders), then subtracts what is
@@ -111,10 +117,10 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
           [photoId]: t("stockLimitError", {
             available:
               Math.round(
-                (stockPcOf(photo) / pcsPerUnitFor(stockPcOf(photo))) * 100
+                (stockPcOf(photo) / pcsFor(stockPcOf(photo))) * 100
               ) / 100,
             inCart: cartQtyFor(photo),
-            unit: qtyUnitFor(stockPcOf(photo)),
+            unit: unitFor(stockPcOf(photo)),
           }),
         }));
         setTimeout(() => {
@@ -135,7 +141,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
   // just under the current stock) once that stock drops under 75 — you
   // can't order half a physical piece.
   function qtyStepFor(photo) {
-    return isLowStock(stockPcOf(photo)) ? 1 : 0.5;
+    return isAdmin || isLowStock(stockPcOf(photo)) ? 1 : 0.5;
   }
 
   function stepQtyUp(photo, qty) {
@@ -183,6 +189,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
     if (!item) return "";
     const multiplier = item.pcsPerUnit ?? PCS_PER_UNIT;
     const pieces = item.qty * multiplier;
+    if (isAdmin) return t("inCartPcsLabel", { pcs: pieces });
     const grValue =
       multiplier === 1
         ? Math.round((item.qty / PCS_PER_UNIT) * 100) / 100
@@ -204,7 +211,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
   function maxAddableQty(photo) {
     const stockPc = stockPcOf(photo);
     if (stockPc <= 0) return 0;
-    const multiplier = pcsPerUnitFor(stockPc);
+    const multiplier = pcsFor(stockPc);
     const rawMax = stockPc / multiplier; // qty may go up to and including this
     const stepSize = qtyStepFor(photo);
     // Snap down to the nearest step (0.5 normally, whole pieces for a
@@ -224,10 +231,10 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
         ...prev,
         [photo.id]: t("stockLimitError", {
           available:
-            Math.round((stockPcOf(photo) / pcsPerUnitFor(stockPcOf(photo))) * 100) /
+            Math.round((stockPcOf(photo) / pcsFor(stockPcOf(photo))) * 100) /
             100,
           inCart: cartQtyFor(photo),
-          unit: qtyUnitFor(stockPcOf(photo)),
+          unit: unitFor(stockPcOf(photo)),
         }),
       }));
       setTimeout(() => {
@@ -245,7 +252,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
     if (!(unitPriceOf(photo) > 0)) return;
 
     const stockPc = stockPcOf(photo);
-    const multiplier = pcsPerUnitFor(stockPc);
+    const multiplier = pcsFor(stockPc);
 
     // Validate before adding: Current Stock must be greater than or equal
     // to the selected qty (converted to pieces) — e.g. exactly 75 pcs in
@@ -256,7 +263,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
         [photo.id]: t("stockLimitError", {
           available: Math.round((stockPc / multiplier) * 100) / 100,
           inCart: cartQtyFor(photo),
-          unit: qtyUnitFor(stockPc),
+          unit: unitFor(stockPc),
         }),
       }));
       setTimeout(() => {
@@ -282,7 +289,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
         [photo.id]: t("stockLimitError", {
           available: result.available,
           inCart: result.inCart,
-          unit: qtyUnitFor(stockPc),
+          unit: unitFor(stockPc),
         }),
       }));
       setTimeout(() => {
@@ -429,7 +436,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
                 >
                   +
                 </button>
-                <span className="qty-unit">{qtyUnitFor(stockPcOf(photo))}</span>
+                <span className="qty-unit">{unitFor(stockPcOf(photo))}</span>
               </div>
               <div className="item-subtotal">
                 {t("subtotalLabel")}:{" "}
@@ -437,7 +444,7 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
                   priceFor(
                     getQty(photo.id),
                     unitPriceOf(photo),
-                    pcsPerUnitFor(stockPcOf(photo))
+                    pcsFor(stockPcOf(photo))
                   )
                 )}
               </div>

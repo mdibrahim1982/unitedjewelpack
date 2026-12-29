@@ -360,6 +360,7 @@ export default function CartModal({ onClose }) {
                     <div className="cart-item-price">
                       {(() => {
                         const { grValue, pieces } = cartLineParts(it);
+                        if (isAdmin) return t("qtyPcsOnly", { pcs: pieces });
                         return t("cartLineGrPc", {
                           qty: grValue,
                           pcs: pieces,
