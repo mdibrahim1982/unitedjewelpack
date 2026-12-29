@@ -287,6 +287,32 @@ test("FUZZ: 400 random operations in parallel batches — stock accounting stays
   assert.equal(Object.values(start).reduce((a, b) => a + b, 0) - now, sent, "stock deducted ≠ stock dispatched");
 });
 
+test("an order with the same product on two lines is fully released when cancelled", async () => {
+  const s = await setup({ [A]: 1000 });
+  await make(s, "d1", [line(A, 100), line(A, 50)]);
+  assert.equal((await R.approveOrder(s, "d1")).ok, true);
+  assert.equal((await inv(s, A)).reserved, 150);
+  assert.equal((await R.cancelOrder(s, "d1")).ok, true);
+  assert.equal((await inv(s, A)).reserved, 0);
+  await invariants(s, [A]);
+});
+
+test("recalcReserved clears a reservation left behind by a cancelled order and keeps real ones", async () => {
+  const s = await setup({ [A]: 1000, [B]: 1000 });
+  await make(s, "r1", [line(A, 200)]); await R.approveOrder(s, "r1");
+  await make(s, "r2", [line(B, 300)]); await R.approveOrder(s, "r2");
+  await R.cancelOrder(s, "r2");
+  // simulate drift: B still shows 300 reserved although r2 is cancelled; A is right
+  await s.set(R.inventoryPath(B), { physical: 1000, reserved: 300, price: null, folderId: "rings", photoId: "2" });
+  const r = await R.recalcReserved(s, ["r1", "r2"], [A, B]);
+  assert.equal(r.ok, true);
+  assert.deepEqual(r.changes, [{ key: B, from: 300, to: 0 }]);
+  assert.equal((await inv(s, A)).reserved, 200);
+  assert.equal((await inv(s, B)).reserved, 0);
+  assert.deepEqual((await R.recalcReserved(s, ["r1"], [A, B])).changes, []); // nothing left to fix
+  await invariants(s, [A, B]);
+});
+
 (async () => {
   console.log("\nFirestore order/inventory transaction tests\n");
   for (const [name, fn] of queue) {

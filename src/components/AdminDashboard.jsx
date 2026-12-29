@@ -29,7 +29,7 @@ function fileToDataUrl(file) {
   });
 }
 
-export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
+export default function AdminDashboard({ onGoToSite, openOrderId = null, openTab = null }) {
   const { t, lang } = useLanguage();
   const {
     folders,
@@ -50,7 +50,14 @@ export default function AdminDashboard({ onGoToSite, openOrderId = null }) {
   const backupFolders = folders.filter((f) => f.adminOnly);
 
   const [activeSlug, setActiveSlug] = useState(publicFolders[0]?.slug || null);
-  const [view, setView] = useState(openOrderId ? "orders" : "folders");
+  const TABS = ["folders", "inventory", "orders", "dispatch", "pricing"];
+  const [view, setView] = useState(
+    openOrderId ? "orders" : TABS.includes(openTab) ? openTab : "folders"
+  );
+  useEffect(() => {
+    if (!openOrderId && TABS.includes(openTab)) setView(openTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTab]);
   // a second approve link, taken over from another tab, while the dashboard is open
   useEffect(() => {
     if (openOrderId) setView("orders");

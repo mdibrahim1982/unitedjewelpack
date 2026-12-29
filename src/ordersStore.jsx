@@ -209,6 +209,19 @@ export function OrdersProvider({ children }) {
       ? withStore((store) => remote.cancelOrder(store, id))
       : Promise.resolve(transactLocal((latest) => ledgerCancel(latest, id)));
 
+  // Repair for a product that still shows as "reserved" after its order was cancelled or dispatched:
+  // recounts every product's reserved pieces from the orders that are really approved.
+  const recalcReserved = () =>
+    USE_REMOTE
+      ? withStore((store) =>
+          remote.recalcReserved(
+            store,
+            orders.filter((o) => o.status === STATUS.APPROVED).map((o) => o.id),
+            Object.entries(inventory).filter(([, v]) => (v && v.reserved) > 0).map(([k]) => k)
+          )
+        )
+      : Promise.resolve({ ok: true, changes: [] }); // local mode works the number out from the orders itself
+
   // dispatched: { [lineKey]: piecesActuallySent }; extraLines: products ADDED
   // to this dispatch that weren't in the order.
   const confirmDispatch = (id, dispatched, extraLines = []) =>
@@ -244,6 +257,7 @@ export function OrdersProvider({ children }) {
         approveOrder,
         rejectOrder,
         cancelOrder,
+        recalcReserved,
         confirmDispatch,
       }}
     >

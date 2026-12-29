@@ -42,7 +42,9 @@ function parseRoute(hash, folderSlugs) {
   if (raw === "admin") {
     // #/admin?order=<id> is the "approve this order" link sent in the order's WhatsApp message
     const orderId = new URLSearchParams(queryString || "").get("order");
-    return { name: "admin", orderId: orderId || null };
+    // #/admin?tab=dispatch|orders opens that tab (used right after the admin places an order)
+    const tab = new URLSearchParams(queryString || "").get("tab");
+    return { name: "admin", orderId: orderId || null, tab: tab || null };
   }
   if (raw === "sales") return { name: "sales" };
   if (folderSlugs.includes(raw)) {
@@ -146,7 +148,7 @@ function AppRoutes() {
 
       {route.name === "admin" &&
         (isAdmin ? (
-          <AdminDashboard onGoToSite={goHome} openOrderId={route.orderId} />
+          <AdminDashboard onGoToSite={goHome} openOrderId={route.orderId} openTab={route.tab} />
         ) : (
           <AdminLogin onSuccess={openAdmin} />
         ))}

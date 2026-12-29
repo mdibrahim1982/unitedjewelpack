@@ -327,12 +327,17 @@ const check = (name, ok, extra = "") => {
   await page.locator(".cart-order-btn").click(); await page.waitForTimeout(300);
   const oc = (await orders())[0];
   check("admin: the order line is 3 pieces", oc && oc.lines[0].pieces === 3, JSON.stringify(oc && oc.lines));
+  await page.waitForTimeout(300);
+  check("admin: after ordering the page goes to the Dispatch tab", /tab=dispatch/.test(page.url()) && (await page.locator(".admin-view-tab-active", { hasText: "Dispatch" }).count()) === 1, page.url());
   await adminTab("Dispatch"); await page.waitForTimeout(300);
   check("admin: the dispatch screen shows the order in pieces only (no GR)", /3 PC\(s\)/.test(await page.locator(".order-line-qty").first().innerText()) && !/GR/.test(await page.locator(".order-line-qty").first().innerText()) && /by 1\b/.test((await page.locator(".dispatch-line-controls .qty-btn").last().getAttribute("title")) || ""));
   await reset({ "1": 1000 }); await role("customer"); await go("ring-boxes");
   check("customer: the unit is still GR", (await page.locator(".qty-unit").first().innerText()).trim() === "GR");
   await addToCart(1, 1);
   check("customer: 1 GR is still 150 pieces", (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).qty === 1 && (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).pcsPerUnit === 150);
+  await page.locator(".cart-float").click();
+  await page.locator(".cart-order-btn").click(); await page.waitForTimeout(500);
+  check("customer: after ordering the page goes back to the home screen", /#\/?$/.test(page.url()) && (await page.locator(".folder-grid").count()) === 1, page.url());
 
   console.log("\n14. Mock data loads and restores");
   await reset({ "1": 77 });
@@ -732,7 +737,7 @@ const check = (name, ok, extra = "") => {
   const mA = await lastMsg();
   check("order message ends with a link that opens this order for the admin", mA.includes(`#/admin?order=${placed.id}`) && /Approve this order: https?:\/\//.test(mA), mA);
   await reset(); await role("customer"); await go("ring-boxes"); await addToCart(1, 1); await page.locator(".cart-float").click();
-  check("cart button text is 'Order via WhatsApp' (no 'Place')", /^\s*Order via WhatsApp\s*$/.test(await page.locator(".cart-order-btn").innerText()), await page.locator(".cart-order-btn").innerText());
+  check("cart button text is 'Order' (no 'Place')", /^\s*Order\s*$/.test(await page.locator(".cart-order-btn").innerText()), await page.locator(".cart-order-btn").innerText());
   // the admin opens that link
   await reset({ "1": 1000, "2": 400, "3": 200 }, { ujp_orders: [{ id: "link-1", status: "pending", createdAt: new Date().toISOString(), shopName: "Link Shop", location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: "ring-boxes:1", folderId: "ring-boxes", photoId: 1, caption: "Crystal Round Box", pieces: 150 }] }, { id: "link-2", status: "dispatched", createdAt: new Date().toISOString(), shopName: "Old Shop", location: "Town", mobile: "9000011111", placedBy: "customer", salesRepName: "", lines: [{ key: "ring-boxes:1", folderId: "ring-boxes", photoId: 1, caption: "Crystal Round Box", pieces: 150 }] }] });
   await role("admin"); await go("admin?order=link-1");
@@ -772,7 +777,7 @@ const check = (name, ok, extra = "") => {
   await mp.locator(".cart-float").click(); await mp.waitForTimeout(200);
   const clr = await mp.locator(".cart-footer-actions .btn-ghost").boundingBox();
   const ord = await mp.locator(".cart-order-btn").boundingBox();
-  check("phone: Clear cart and Order via WhatsApp sit on the same line", Math.abs(clr.y - ord.y) < 4 && clr.x + clr.width <= ord.x + 1 && ord.x + ord.width <= 390, JSON.stringify([clr, ord]));
+  check("phone: Clear cart and Order sit on the same line", Math.abs(clr.y - ord.y) < 4 && clr.x + clr.width <= ord.x + 1 && ord.x + ord.width <= 390, JSON.stringify([clr, ord]));
   await mp.locator(".cart-order-btn").click(); await mp.waitForTimeout(250);
   const mOpened = await mp.evaluate(() => window.__opened || []);
   check("phone: no blank pop-up tab is opened (that is what stopped WhatsApp opening)", !mOpened.includes("about:blank"), JSON.stringify(mOpened));

@@ -223,6 +223,13 @@ export default function CartModal({ onClose }) {
         adminApproved: placedBy === "admin" ? result.approved !== false : undefined,
         waUrl: onPhone || !popup ? url : null,
       });
+      // After ordering: the admin lands on the Dispatch tab (or Orders when the
+      // order is waiting for approval); a customer goes back to the home screen.
+      if (placedBy === "admin") {
+        window.location.hash = `/admin?tab=${result.approved !== false ? "dispatch" : "orders"}`;
+      } else if (placedBy === "customer") {
+        window.location.hash = "";
+      }
       if (onPhone) setTimeout(() => window.location.assign(url), 500);
     } finally {
       placingRef.current = false;

@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useLanguage, translateFolderName } from "../i18n";
 import { usePhotoStore } from "../photoStore";
 import { useStockLookup } from "./OrderCard";
+import { useOrders } from "../ordersStore";
 import { parseStock, pcToGr } from "../pricingStore";
 import ConfirmDialog from "./ConfirmDialog";
 import AdminPurchaseBill from "./AdminPurchaseBill";
@@ -19,6 +20,9 @@ export default function AdminInventory() {
   const { t, lang } = useLanguage();
   const { publicFolders, updateStock } = usePhotoStore();
   const { reservedOf } = useStockLookup();
+  const { recalcReserved } = useOrders();
+  const [fixMsg, setFixMsg] = useState(null);
+  const [fixing, setFixing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [modeByRow, setModeByRow] = useState({});
   const [plusDraft, setPlusDraft] = useState({});
@@ -269,6 +273,23 @@ export default function AdminInventory() {
   const totalPcs = withStock.reduce((n, { photo }) => n + (Number(photo.stock) || 0), 0);
   const heldBack = withStock.filter(({ folder, photo }) => reservedOf(rowKey(folder.id, photo.id)) > 0);
 
+  async function fixReserved() {
+    setFixing(true);
+    setFixMsg(null);
+    const r = await recalcReserved();
+    setFixing(false);
+    if (!r || !r.ok) { setFixMsg({ kind: "error", text: t("fixReservedFailed") }); return; }
+    const nameOf = (key) => {
+      for (const { folder, photo } of allRows) if (rowKey(folder.id, photo.id) === key) return photo.caption || key;
+      return key;
+    };
+    setFixMsg(
+      r.changes.length
+        ? { kind: "ok", text: t("fixReservedDone", { n: r.changes.length, list: r.changes.slice(0, 6).map((c) => `${nameOf(c.key)} (${c.from} → ${c.to})`).join(", ") + (r.changes.length > 6 ? " …" : "") }) }
+        : { kind: "ok", text: t("fixReservedNone") }
+    );
+  }
+
   function zeroAll() {
     setZeroAsk(false);
     let n = 0;
@@ -330,6 +351,10 @@ export default function AdminInventory() {
             </button>
           </>
         )}
+        <button type="button" className="btn btn-ghost btn-sm" disabled={fixing} onClick={fixReserved} data-testid="inv-fix-reserved" title={t("fixReservedHint")}>
+          🔧 {t("fixReservedBtn")}
+        </button>
+        {fixMsg && <p className={fixMsg.kind === "ok" ? "pb-ok" : "pb-bad"} role="status" data-testid="inv-fix-msg">{fixMsg.text}</p>}
         {zeroMsg && <p className={zeroMsg.kind === "ok" ? "pb-ok" : "pb-bad"} role="status" data-testid="inv-zero-msg">{zeroMsg.text}</p>}
       </div>
       {zeroAsk && (

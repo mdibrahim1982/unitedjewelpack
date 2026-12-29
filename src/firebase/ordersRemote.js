@@ -31,6 +31,14 @@ export const inventoryPath = (key) => `inventory/${key}`;
 export const orderPath = (id) => `orders/${id}`;
 export const purchaseBillPath = (id) => `purchaseBills/${id}`;
 
+// Several lines for the same product add up to ONE change per product (writing each line from the
+// same starting value would let the last line overwrite the others).
+function sumByKey(lines) {
+  const m = new Map();
+  for (const l of lines || []) if (l && l.key) m.set(l.key, (m.get(l.key) || 0) + whole(l.pieces));
+  return m;
+}
+
 const whole = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 const iso = (d) => (d instanceof Date ? d : new Date()).toISOString();
 
@@ -138,9 +146,9 @@ export function approveOrder(store, id, now = new Date()) {
     );
     if (!result.ok) return result;
     tx.set(orderPath(id), clean(result.order));
-    for (const l of result.order.reservedLines) {
-      const cur = inv.get(l.key);
-      writeInventory(tx, l.key, cur, { reserved: cur.reserved + l.pieces }, now);
+    for (const [key, pieces] of sumByKey(result.order.reservedLines)) {
+      const cur = inv.get(key);
+      writeInventory(tx, key, cur, { reserved: cur.reserved + pieces }, now);
     }
     return { ok: true, order: result.order };
   });
@@ -168,9 +176,9 @@ export function cancelOrder(store, id, now = new Date()) {
     const result = ledgerCancel([{ ...order, id }], id, now);
     if (!result.ok) return result;
     tx.set(orderPath(id), clean(result.order));
-    for (const l of held) {
-      const cur = inv.get(l.key);
-      writeInventory(tx, l.key, cur, { reserved: Math.max(0, cur.reserved - l.pieces) }, now);
+    for (const [key, pieces] of sumByKey(held)) {
+      const cur = inv.get(key);
+      writeInventory(tx, key, cur, { reserved: Math.max(0, cur.reserved - pieces) }, now);
     }
     return { ok: true, order: result.order };
   });
@@ -201,7 +209,7 @@ export function confirmDispatch(store, id, dispatched, extraLines = [], now = ne
     if (!result.ok) return result;
 
     const sold = new Map(result.stockDeltas.map((d) => [d.key, -d.delta]));
-    const releasing = new Map((order.reservedLines || []).map((r) => [r.key, r.pieces]));
+    const releasing = sumByKey(order.reservedLines);
     tx.set(orderPath(id), clean(result.order));
     for (const [key, cur] of inv) {
       const out = sold.get(key) || 0;
@@ -216,6 +224,33 @@ export function confirmDispatch(store, id, dispatched, extraLines = [], now = ne
       );
     }
     return { ok: true, order: result.order };
+  });
+}
+
+// Repair: the "reserved" number of every product is recounted from the orders that are really
+// approved (and not yet dispatched or cancelled), and any product whose stored number differs is
+// corrected. `orderIds` = the approved orders the admin can see; `inventoryKeys` = products that
+// currently show something reserved. Each order is re-read inside the transaction, so a cancelled or
+// dispatched order is never counted. Returns the products that changed: [{ key, from, to }].
+export function recalcReserved(store, orderIds, inventoryKeys, now = new Date()) {
+  return store.runTransaction(async (tx) => {
+    const orders = await Promise.all([...new Set(orderIds || [])].map((id) => tx.get(orderPath(id))));
+    const want = new Map();
+    for (const o of orders) {
+      if (!o || o.status !== STATUS.APPROVED) continue;
+      for (const [k, n] of sumByKey(o.reservedLines)) want.set(k, (want.get(k) || 0) + n);
+    }
+    const keys = [...new Set([...want.keys(), ...(inventoryKeys || [])])];
+    const inv = await loadInventory(tx, keys);
+    const changes = [];
+    for (const key of keys) {
+      const cur = inv.get(key);
+      const to = want.get(key) || 0;
+      if (cur.reserved === to) continue;
+      writeInventory(tx, key, cur, { reserved: to }, now);
+      changes.push({ key, from: cur.reserved, to });
+    }
+    return { ok: true, changes };
   });
 }
 

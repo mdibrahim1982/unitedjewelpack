@@ -204,6 +204,16 @@ const order = (id, o = {}) => ({ id, status: "pending", createdAt: "2026-01-0" +
   await row2.locator("button", { hasText: "Clear" }).click(); await page.waitForTimeout(600);
   check("clearing unreserved stock writes physical 0 to Firestore", (await doc("inventory/ring-boxes:2")).physical === 0);
 
+  console.log("\n8a. 'Fix reserved stock' clears a reservation left behind by a cancelled order");
+  await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(1000, 300), "inventory/ring-boxes:2": inv(400, 150), "orders/ap": order("ap", { status: "approved", reservedLines: [{ key: "ring-boxes:1", pieces: 300 }], approvedAt: "t" }), "orders/gone": order("gone", { status: "cancelled", reservedLines: [{ key: "ring-boxes:2", pieces: 150 }] }) });
+  await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Inventory");
+  await page.locator('[data-testid="inv-fix-reserved"]').click(); await page.waitForTimeout(800);
+  check("the stuck 150 reserved on the cancelled order's product is released", (await doc("inventory/ring-boxes:2")).reserved === 0, JSON.stringify(await doc("inventory/ring-boxes:2")));
+  check("a real reservation (approved order) is kept", (await doc("inventory/ring-boxes:1")).reserved === 300);
+  check("the message names the fixed product", /Fixed 1 product/.test(await page.locator('[data-testid="inv-fix-msg"]').innerText()));
+  await page.locator('[data-testid="inv-fix-reserved"]').click(); await page.waitForTimeout(500);
+  check("pressing it again says nothing to fix", /Nothing to fix/.test(await page.locator('[data-testid="inv-fix-msg"]').innerText()));
+
   console.log("\n8b. Prices tab: retail goes to inventory, wholesale to the admin-only wholesalePrices collection");
   await seed({ ...BASE_DOCS, "inventory/ring-boxes:1": inv(1000, 0), "inventory/ring-boxes:2": inv(400, 0) });
   await signIn("admin", "boss@x.in", "Boss#123"); await adminTab("Prices");
