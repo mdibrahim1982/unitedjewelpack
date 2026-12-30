@@ -319,6 +319,10 @@ const check = (name, ok, extra = "") => {
   await reset({ "1": 1000 }); await role("admin"); await go("ring-boxes");
   const adminCard = page.locator(".photo-card, .photo-tile").first();
   check("admin: the quantity unit beside the stepper is PCS, never GR", (await page.locator(".qty-unit").first().innerText()).trim() === "PCS" && (await page.locator(".qty-unit", { hasText: "GR" }).count()) === 0);
+  const firstCard = page.locator(".photo-card, .photo-tile").first();
+  await page.locator(".qty-input").first().fill("7");
+  check("typing a quantity (no tap elsewhere) already activates 'Add to cart'", await page.locator(".add-to-cart-btn").first().isEnabled());
+  await page.locator(".qty-input").first().fill("0"); await page.locator(".qty-input").first().blur();
   await addToCart(1, 3);
   check("admin: the cart has 3 pieces (not 450)", (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).qty === 3 && (await page.evaluate(() => JSON.parse(localStorage.getItem("ujp_cart"))[0])).pcsPerUnit === 1);
   await page.locator(".cart-float").click();
@@ -470,6 +474,7 @@ const check = (name, ok, extra = "") => {
   const wl3 = await waLinks();
   const wmsg3 = decodeURIComponent(wl3[wl3.length - 1].split("text=")[1]);
   check("WhatsApp message has Old Balance and Total Balance directly above the Gpay block", /Total: 2 items, 450 pc — ₹3600\n\nOld Balance: ₹500\nTotal Balance: ₹4100\n\nGpay\n----\nName: MOHAMED IBRAHIM/.test(wmsg3), wmsg3);
+  check("WhatsApp bill introduces United Jewel Pack and the website, and asks to save the number", /Hello Priya Jewels,\nThis is United Jewel Pack \(jewellery packaging\)\. This message is the bill for your order\./.test(wmsg3) && /Please save this number as “United Jewel Pack”/.test(wmsg3) && /Thank you for your order! — United Jewel Pack\s*$/.test(wmsg3), wmsg3);
   check("a 'Download bill PDF' button is offered", (await page.locator(".dispatch-notify button", { hasText: "Download bill PDF" }).count()) === 1);
   await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
   await page.locator(".dispatch-notify button", { hasText: "Bill Caption" }).click(); await page.waitForTimeout(150);

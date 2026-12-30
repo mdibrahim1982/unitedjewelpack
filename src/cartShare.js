@@ -148,6 +148,9 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
 
   return [
     tr("wd_greeting", { shop }),
+    // Who we are and why they are getting this: a first-time buyer may not have our number saved.
+    tr("wd_intro"),
+    "",
     tr("wd_dispatched", { ref: orderRefOf(order.id) }),
     "",
     ...d.rows.map(itemLine),
@@ -175,6 +178,7 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
     `Name: ${GPAY_NAME}`,
     `Gpay Number: ${GPAY_NUMBER}`,
     "",
+    tr("wd_save"),
     tr("wd_closing"),
   ].join("\n");
 }

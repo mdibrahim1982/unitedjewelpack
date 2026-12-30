@@ -101,6 +101,13 @@ export default function PhotoGrid({ slug, onBack, highlightPhotoId }) {
 
   function handleQtyChange(photoId, value) {
     setQtyDraftByPhoto((prev) => ({ ...prev, [photoId]: value }));
+    // The typed number counts straight away, so "Add to cart" becomes active while the cursor is
+    // still in the box (tapping a disabled button never moves focus, so the box would never "commit").
+    // Stock limits are still checked when the item is added, or when the box is left.
+    const photo = folder.photos.find((p) => p.id === photoId);
+    const stepSize = photo ? qtyStepFor(photo) : 0.5;
+    const n = Math.round((Number(value) || 0) / stepSize) * stepSize;
+    setQtyByPhoto((prev) => ({ ...prev, [photoId]: n > 0 ? n : 0 }));
   }
 
   function commitQty(photoId, value) {
