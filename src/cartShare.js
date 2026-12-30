@@ -178,7 +178,6 @@ export function buildDispatchMessage(order, sent, tr = (k) => k, qtyText = (p) =
     `Name: ${GPAY_NAME}`,
     `Gpay Number: ${GPAY_NUMBER}`,
     "",
-    tr("wd_save"),
     tr("wd_closing"),
   ].join("\n");
 }

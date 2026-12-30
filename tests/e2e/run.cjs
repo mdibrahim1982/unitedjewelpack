@@ -474,7 +474,7 @@ const check = (name, ok, extra = "") => {
   const wl3 = await waLinks();
   const wmsg3 = decodeURIComponent(wl3[wl3.length - 1].split("text=")[1]);
   check("WhatsApp message has Old Balance and Total Balance directly above the Gpay block", /Total: 2 items, 450 pc — ₹3600\n\nOld Balance: ₹500\nTotal Balance: ₹4100\n\nGpay\n----\nName: MOHAMED IBRAHIM/.test(wmsg3), wmsg3);
-  check("WhatsApp bill introduces United Jewel Pack and the website, and asks to save the number", /Hello Priya Jewels,\nThis is United Jewel Pack \(jewellery packaging\)\. This message is the bill for your order\./.test(wmsg3) && /Please save this number as “United Jewel Pack”/.test(wmsg3) && /Thank you for your order! — United Jewel Pack\s*$/.test(wmsg3), wmsg3);
+  check("WhatsApp bill introduces United Jewel Pack (and has no save-this-number text)", /Hello Priya Jewels,\nThis is United Jewel Pack \(jewellery packaging\)\. This message is the bill for your order\./.test(wmsg3) && !/save this number/i.test(wmsg3) && /Thank you for your order! — United Jewel Pack\s*$/.test(wmsg3), wmsg3);
   check("a 'Download bill PDF' button is offered", (await page.locator(".dispatch-notify button", { hasText: "Download bill PDF" }).count()) === 1);
   await page.evaluate(() => { window.__copied = null; Object.defineProperty(navigator, "clipboard", { value: { writeText: async (t) => { window.__copied = t; } }, configurable: true }); });
   await page.locator(".dispatch-notify button", { hasText: "Bill Caption" }).click(); await page.waitForTimeout(150);
