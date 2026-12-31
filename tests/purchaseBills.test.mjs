@@ -136,4 +136,16 @@ Total: 66,054`);
   assert.deepEqual(parsePastedBill("Date Box | 2 | 5 | 1440").rows, [{ name: "Date Box", qty: "2", rate: "5", amount: "1440" }]);
   assert.deepEqual(parsePastedBill("").rows, []);
 });
+test("a line counted in pieces takes its rate per piece, even above ₹20", () => {
+  assert.deepEqual(rateInfo(92, "pc"), { basis: "pc", perPiece: 92 });
+  assert.equal(rateInfo(92).basis, "gr");
+  assert.equal(ratePerPiece(135, "pc"), 135);
+  assert.equal(expectedAmount(125, "pc", 92), 11500);
+  assert.deepEqual(checkRow({ qty: "125", rate: "92", amount: "11500" }, { qtyUnit: "pc" }).errors, []);
+  assert.deepEqual(checkRow({ qty: "10", rate: "115", amount: "1150" }, { qtyUnit: "gr" }).errors, []); // 10 GR at ₹115 a gross = ₹1,150
+});
+test("a quantity can carry its own unit: 72 pcs / 4 gr", () => {
+  assert.deepEqual(parsePastedBill("N. Inox 1X4 Sandal | 72 pcs | 11 | 792").rows, [{ name: "N. Inox 1X4 Sandal", unit: "pc", qty: "72", rate: "11", amount: "792" }]);
+  assert.deepEqual(parsePastedBill("Kia 1X4(H.W) | 2 gr | 15 | 4320").rows, [{ name: "Kia 1X4(H.W)", unit: "gr", qty: "2", rate: "15", amount: "4320" }]);
+});
 console.log(`\n${passed} passed`);

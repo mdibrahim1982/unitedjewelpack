@@ -58,22 +58,24 @@ export function toPieces(qty, qtyUnit) {
 }
 
 // Rate on the bill → { basis: "pc" | "gr", perPiece } (perPiece is exact, not rounded)
-export function rateInfo(rate) {
+// For a line counted in PIECES the rate is always per piece (a ₹92 box is ₹92 each, not ₹92 a gross).
+export function rateInfo(rate, qtyUnit = "gr") {
   const r = toNum(rate);
   if (!(r > 0)) return null;
+  if (qtyUnit === "pc") return { basis: "pc", perPiece: r };
   return r > RATE_PER_GR_ABOVE ? { basis: "gr", perPiece: r / PCS_PER_GR } : { basis: "pc", perPiece: r };
 }
 
 // rupees per piece (the base price), to 4 decimals
-export function ratePerPiece(rate) {
-  const info = rateInfo(rate);
+export function ratePerPiece(rate, qtyUnit = "gr") {
+  const info = rateInfo(rate, qtyUnit);
   return info ? Math.round(info.perPiece * 10000) / 10000 : null;
 }
 
 // What qty × rate should come to, in rupees.
 export function expectedAmount(qty, qtyUnit, rate) {
   const pieces = toPieces(qty, qtyUnit);
-  const info = rateInfo(rate);
+  const info = rateInfo(rate, qtyUnit);
   if (!pieces || !info) return null;
   return Math.round(pieces * info.perPiece * 100) / 100;
 }
@@ -93,7 +95,7 @@ export function checkRow({ qty, rate, amount }, { qtyUnit = "gr", currentBase = 
   if (errors.length === 0) {
     const exp = expectedAmount(qty, qtyUnit, rate);
     if (exp !== null && Math.abs(exp - amt) > tolerance(amt)) errors.push("amount_mismatch");
-    const perPc = ratePerPiece(rate);
+    const perPc = ratePerPiece(rate, qtyUnit);
     if (currentBase !== null && perPc !== null && Math.abs(perPc - currentBase) > 0.005) warnings.push("base_differs");
   }
   return { errors, warnings };
@@ -122,8 +124,12 @@ export function parsePastedRows(text) {
     let name;
     let nums;
     const cells = line.split(/\t|\|/).map((c) => c.trim()).filter((c) => c !== "");
+    let unit = "";
     if (cells.length >= 2) {
       name = cells[0];
+      // the quantity may carry its unit: "72 pcs" or "4 gr" (otherwise the folder / bill setting decides)
+      const um = cells[1].match(/^([\d.,]+)\s*(pcs?|pieces?|nos?|gr|grs|gross)\.?$/i);
+      if (um) { cells[1] = um[1]; unit = /^(gr|grs|gross)$/i.test(um[2]) ? "gr" : "pc"; }
       nums = cells.slice(1).map(toNum).filter((x) => Number.isFinite(x));
     } else {
       const parts = line.split(/\s+/);
@@ -136,6 +142,7 @@ export function parsePastedRows(text) {
     if (!name) continue;
     out.push({
       name,
+      ...(unit ? { unit } : {}),
       qty: nums[0] !== undefined ? String(nums[0]) : "",
       rate: nums[1] !== undefined ? String(nums[1]) : "",
       amount: nums[2] !== undefined ? String(nums[2]) : "",

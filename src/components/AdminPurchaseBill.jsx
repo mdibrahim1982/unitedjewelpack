@@ -180,7 +180,7 @@ export default function AdminPurchaseBill({ onClose }) {
     for (const r of parsed.rows) {
       const m = matchProduct(r.name, products);
       if (m.status !== "exact") continue;
-      const base = baseWithFitting(ratePerPiece(r.rate), m.product.name, table); // rate (+ velvet & paper)
+      const base = baseWithFitting(ratePerPiece(r.rate, r.unit || unitForFolder(m.product.folderId, qtyUnit)), m.product.name, table); // rate (+ velvet & paper)
       if (base !== null) updates.push({ folderId: m.product.folderId, photoId: m.product.photoId, key: m.product.key, base });
     }
     if (updates.length) {
@@ -278,7 +278,7 @@ export default function AdminPurchaseBill({ onClose }) {
   // Printing and fitting are NOT in the base: the formula adds them when retail and wholesale are worked out,
   // and for that the item's printing / fitting counts must be known (null counts = not known yet).
   const baseFull = (row, name, folder) => {
-    const cost = baseWithFitting(ratePerPiece(row.rate), name, effFitting);
+    const cost = baseWithFitting(ratePerPiece(row.rate, row.unit || unitForFolder(folder, qtyUnit)), name, effFitting);
     if (cost === null) return null;
     const counts = chargeCountsFor(name, folder) || typedCounts(row.printCount, row.printRate, row.fitCount, row.printRate);
     if (!counts) return { cost, base: cost, counts: null };
@@ -296,7 +296,7 @@ export default function AdminPurchaseBill({ onClose }) {
   const folderName = (id) => products.find((p) => p.folderId === id)?.folderName || publicFolders.find((f) => f.id === id)?.name || id;
 
   // lines that are charges, not goods: “… Fitting”, packing, transport, bundle… They count in the bill total but add no stock.
-  const isChargeLine = (name) => isFittingName(name) || /\b(packing|transport|freight|courier|bundle|carriage)\b/i.test(String(name || ""));
+  const isChargeLine = (name) => isFittingName(name) || /\b(packing|transport|freight|courier|bundle|carriage|gst|cgst|sgst|igst|tax)\b/i.test(String(name || ""));
 
   // per row: which product it goes to, and whether its figures are right
   const analysed = rows.map((r) => {
@@ -306,7 +306,7 @@ export default function AdminPurchaseBill({ onClose }) {
     const newFolder = r.folderId && publicFolders.some((f) => f.id === r.folderId) ? r.folderId : guessFolder(r.name, publicFolders, folderMemory); // own choice, else worked out from the name
     const isNew = !product && r.newItem && r.name.trim().length >= 2 && !!newFolder;
     const rowFolder = product ? product.folderId : newFolder;
-    const unit = unitForFolder(rowFolder, qtyUnit); // some folders are counted in pieces, never gross
+    const unit = r.unit || unitForFolder(rowFolder, qtyUnit); // own unit written on the line ("72 pcs"), else some folders are counted in pieces, never gross
     const check = checkRow(r, {
       qtyUnit: unit,
       // the saved base includes the fitting, the bill rate does not: compare like with like
@@ -365,7 +365,7 @@ export default function AdminPurchaseBill({ onClose }) {
         key: a.product ? a.product.key : created.get(createdKey(a)),
         name: a.product ? a.product.name : a.row.name.trim(),
         pieces: toPieces(a.row.qty, a.unit),
-        rate: ratePerPiece(a.row.rate),
+        rate: ratePerPiece(a.row.rate, a.unit),
         amount: parseNumber(a.row.amount),
       })),
     };
@@ -568,18 +568,18 @@ export default function AdminPurchaseBill({ onClose }) {
                     <input className="field-input" inputMode="decimal" value={row.amount} data-testid="pb-amount" onChange={(e) => setRow(row.id, { amount: e.target.value })} />
                   </label>
                 </div>
-                {rateInfo(row.rate) && (
+                {rateInfo(row.rate, unit) && (
                   <p className="pb-hint pb-basis" data-testid="pb-basis">
-                    {t(rateInfo(row.rate).basis === "gr" ? "pb_basisGr" : "pb_basisPc", { pc: Math.round(rateInfo(row.rate).perPiece * 10000) / 10000 })}
+                    {t(rateInfo(row.rate, unit).basis === "gr" ? "pb_basisGr" : "pb_basisPc", { pc: Math.round(rateInfo(row.rate, unit).perPiece * 10000) / 10000 })}
                   </p>
                 )}
-                {fittingFor(product ? product.name : row.name, effFitting) && ratePerPiece(row.rate) !== null && (
+                {fittingFor(product ? product.name : row.name, effFitting) && ratePerPiece(row.rate, unit) !== null && (
                   <p className="pb-hint pb-fit" data-testid="pb-fit">
                     {t("pb_fitHint", {
                       word: fittingFor(product ? product.name : row.name, effFitting).match,
                       gr: fittingFor(product ? product.name : row.name, effFitting).perGr,
                       pc: fittingFor(product ? product.name : row.name, effFitting).perPiece.toFixed(2),
-                      base: (baseFull(row, product ? product.name : row.name, product ? product.folderId : newFolder)?.base ?? baseWithFitting(ratePerPiece(row.rate), product ? product.name : row.name, effFitting)).toFixed(2),
+                      base: (baseFull(row, product ? product.name : row.name, product ? product.folderId : newFolder)?.base ?? baseWithFitting(ratePerPiece(row.rate, unit), product ? product.name : row.name, effFitting)).toFixed(2),
                     })}
                   </p>
                 )}
